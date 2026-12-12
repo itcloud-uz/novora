@@ -139,7 +139,7 @@ export interface Shift {
   id: number; user_id: number; user_name: string; opened_at: string; opening_cash: number
   closed_at: string | null; closed_by_name: string | null; counted: number | null; expected: number | null; note: string
   /** Smena egasining shu vaqtdagi sotuvlari */
-  sales: number; revenue: number
+  sales: number; revenue: number; cash: number; card: number; credit: number
   /** Faqat Adminga: manbalar bo'yicha naqd harakat */
   moves?: { source: string; amount: number }[]
 }

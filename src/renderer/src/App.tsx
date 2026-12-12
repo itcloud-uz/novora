@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Alerts as AlertData, AuthState, Ingredient, Role, User } from '../../shared/types'
-import { fmtSold } from '../../shared/units'
-import { api, Field, Input, isDesktop, Modal, money, Num, useData, useUi } from './ui'
+import type { Alerts as AlertData, AuthState, Ingredient, Role, Shift, User } from '../../shared/types'
+import { fmtMoney, fmtSold } from '../../shared/units'
+import { api, Field, Input, isDesktop, Modal, useData, useUi } from './ui'
 import { Dashboard } from './pages/Dashboard'
 import { Pos } from './pages/Pos'
 import { Products } from './pages/Products'
@@ -128,15 +128,16 @@ function PinPad({ onDone, onLogin }: { onDone: () => void; onLogin: () => void }
   )
 }
 
-function EndWork({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [cash, setCash] = useState('')
+function EndWork({ userId, onClose, onDone }: { userId: number; onClose: () => void; onDone: () => void }) {
+  const [shift] = useData<Shift | null>(null, 'shift.current')
+  const mine = shift?.user_id === userId ? shift : null
   const [busy, setBusy] = useState(false)
   const { toast } = useUi()
   const end = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
     try {
-      await api('work.end', cash.trim() ? money(cash) : null)
+      await api('work.end')
       onDone()
     } catch (err) {
       toast((err as Error).message, 'error')
@@ -146,8 +147,14 @@ function EndWork({ onClose, onDone }: { onClose: () => void; onDone: () => void 
   return (
     <Modal title="Ishni tugatish" onClose={onClose}>
       <form onSubmit={end}>
-        <Field label="Kassada qancha naqd pul qoldi? (sanagan bo'lsangiz)"><Num value={cash} onValue={setCash} autoFocus /></Field>
-        <div className="actions"><button type="button" onClick={onClose}>Bekor</button><button className="primary" disabled={busy}>Tugatish</button></div>
+        {mine && (
+          <>
+            <p className="total">Bugungi savdo: {fmtMoney(mine.revenue)} ({mine.sales} ta chek)</p>
+            <p>Naqd: {fmtMoney(mine.cash)} · Karta: {fmtMoney(mine.card)} · Nasiya: {fmtMoney(mine.credit)}</p>
+          </>
+        )}
+        <p className="muted">Hisobot Adminga o'zi yuboriladi.</p>
+        <div className="actions"><button type="button" onClick={onClose}>Bekor</button><button className="primary" disabled={busy} autoFocus>Tugatish</button></div>
       </form>
     </Modal>
   )
@@ -175,7 +182,7 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
           <Alerts role={user.role} onOpen={setPage} />
           <View user={user} />
         </main>
-        {ending && <EndWork onClose={() => setEnding(false)} onDone={onLogout} />}
+        {ending && <EndWork userId={user.id} onClose={() => setEnding(false)} onDone={onLogout} />}
       </div>
     )
   }

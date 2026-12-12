@@ -4,7 +4,6 @@ import type { Dashboard as Data, Shift } from '../../../shared/types'
 import { fmtMoney, fmtNum, fmtQty, fmtSold } from '../../../shared/units'
 import { isoDate, RangeFilter, rangeOf, Table, useData } from '../ui'
 import { Stat } from './Finance'
-import { difference } from './Shift'
 
 // Rang tartibi rang ko'rligi tekshiruvidan o'tgan; tartibini o'zgartirmang
 const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17']
@@ -37,12 +36,12 @@ export function Dashboard() {
 
       <div className="panel">
         <h3>Kassa: xodimlar bo'yicha savdo</h3>
-        <Table head={['Xodim', 'Boshlandi', 'Tugadi', 'Cheklar', 'Savdo', 'Kassa natijasi']} empty="Bu oraliqda smena yo'q">
+        <Table head={['Xodim', 'Boshlandi', 'Tugadi', 'Cheklar', 'Savdo', 'Naqd', 'Karta', 'Nasiya']} empty="Bu oraliqda smena yo'q">
           {shifts.map((s) => (
             <tr key={s.id}>
               <td>{s.user_name}</td><td>{s.opened_at.slice(0, 16)}</td>
               <td>{s.closed_at ? s.closed_at.slice(0, 16) : <span className="badge warn">ishlayapti</span>}</td>
-              <td>{s.sales}</td><td>{fmtMoney(s.revenue)}</td><td>{s.closed_at ? difference(s) : '—'}</td>
+              <td>{s.sales}</td><td>{fmtMoney(s.revenue)}</td><td>{fmtMoney(s.cash)}</td><td>{fmtMoney(s.card)}</td><td>{fmtMoney(s.credit)}</td>
             </tr>
           ))}
         </Table>

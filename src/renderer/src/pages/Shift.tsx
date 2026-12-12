@@ -6,13 +6,6 @@ const SOURCE: Record<string, string> = {
   sotuv: 'Naqd sotuv', qarz: "Qarz to'lovi", avans: 'Avanslar', xarid: 'Xomashyo xaridi', rasxod: 'Rasxodlar', qaytarish: 'Qaytarishlar'
 }
 
-export function difference(s: Shift) {
-  if (s.counted === null) return <span className="muted">sanalmadi</span>
-  const diff = (s.counted ?? 0) - (s.expected ?? 0)
-  if (!diff) return <span className="pos">mos keldi</span>
-  return <span className={diff < 0 ? 'neg' : 'pos'}>{diff < 0 ? 'kamomad' : 'ortiqcha'} {fmtMoney(Math.abs(diff))}</span>
-}
-
 /** Faqat ko'rish: smena Kassadan ochiladi va yopiladi. */
 export function ShiftPanel() {
   const [shift] = useData<Shift | null | undefined>(undefined, 'shift.current')
@@ -41,12 +34,12 @@ function History() {
   return (
     <>
       <h3>Smenalar tarixi</h3>
-      <Table head={['Ochgan', 'Ochilgan', 'Yopilgan', 'Yopgan', "Boshlang'ich", 'Kutilgan', 'Sanalgan', 'Natija', 'Izoh']}>
+      <Table head={['Ochgan', 'Ochilgan', 'Yopilgan', 'Yopgan', 'Cheklar', 'Savdo', 'Naqd', 'Karta', 'Nasiya', "Kassada bo'lishi kerak", 'Izoh']}>
         {shifts.filter((s) => s.closed_at).map((s) => (
           <tr key={s.id}>
             <td>{s.user_name}</td><td>{s.opened_at.slice(0, 16)}</td><td>{s.closed_at!.slice(0, 16)}</td><td>{s.closed_by_name}</td>
-            <td>{fmtMoney(s.opening_cash)}</td><td>{fmtMoney(s.expected ?? 0)}</td><td>{s.counted === null ? '—' : fmtMoney(s.counted)}</td>
-            <td>{difference(s)}</td><td>{s.note}</td>
+            <td>{s.sales}</td><td>{fmtMoney(s.revenue)}</td><td>{fmtMoney(s.cash)}</td><td>{fmtMoney(s.card)}</td><td>{fmtMoney(s.credit)}</td>
+            <td>{fmtMoney(s.expected ?? 0)}</td><td>{s.note}</td>
           </tr>
         ))}
       </Table>

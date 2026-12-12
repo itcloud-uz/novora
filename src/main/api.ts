@@ -82,9 +82,9 @@ export function createApi(host: Host) {
     'staff.list': admin((_, from, to) => auth.listStaff(db(), from, to)),
     'attendance.list': admin((_, from, to) => reports.listAttendance(db(), from, to)),
     'users.pin': admin((_, id, pin) => auth.setPin(db(), id, String(pin))),
-    // "Ishni tugatish": o'z smenasi yopiladi, davomat yoziladi
-    'work.end': staff((me, counted) => {
-      if (shifts.currentShift(db(), false)?.user_id === me.id) shifts.closeShift(db(), counted ?? null, '', me.id, false)
+    // "Ishni tugatish": o'z smenasi yopiladi, davomat yoziladi. Hamma raqam bazadan, qo'lda hech narsa kiritilmaydi
+    'work.end': staff((me) => {
+      if (shifts.currentShift(db(), false)?.user_id === me.id) shifts.closeShift(db(), null, '', me.id, false)
       reports.endVisit(db(), me.id)
     }),
     'recovery.create': local(admin((me) => auth.createRecoveryCode(db(), me.id))),

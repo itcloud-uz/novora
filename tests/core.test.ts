@@ -227,7 +227,7 @@ describe('yangi imkoniyatlar', () => {
     shifts.ensureShift(db, U)
     sales.createSale(db, { lines: kofe(1), payment: 'naqd' }, U)
     sales.createSale(db, { lines: kofe(1), payment: 'karta' }, U)
-    expect(shifts.currentShift(db, false)!.expected).toBeNull()
+    expect(shifts.currentShift(db, false)).toMatchObject({ expected: null, sales: 2, revenue: 30000, cash: 15000, card: 15000, credit: 0 })
     expect(shifts.closeShift(db, 10000, '', U, false)).toMatchObject({ expected: 15000, counted: 10000 })
     expect(auth.listStaff(db, today(), today())[0].shortage).toBe(5000)
     expect(() => shifts.closeShift(db, 0, '', U, true)).toThrow()
@@ -361,7 +361,8 @@ describe('PIN va avtomatik smena', () => {
     expect(first).toMatchObject({ user_name: 'Ali', counted: null, sales: 1, revenue: 30000 })
     expect(second).toMatchObject({ user_name: 'Vali', closed_at: null, opening_cash: 30000, sales: 0 })
     await call(desk, 'work.end', [29000])
-    expect(shifts.listShifts(db)[0]).toMatchObject({ counted: 29000, expected: 30000 })
+    // Qo'lda yuborilgan summa qabul qilinmaydi
+    expect(shifts.listShifts(db)[0]).toMatchObject({ counted: null, expected: 30000 })
     expect(reports.listAttendance(db, today(), today()).filter((a) => a.left_at)).toHaveLength(1)
   })
 })

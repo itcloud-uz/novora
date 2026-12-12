@@ -23,7 +23,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 ## Qoidalar (qaror qilingan)
 - **Rollar:** `admin` va `cashier` (ekranda «Xodim»). Admin: login+parol, kassaga «Admin kirishi» orqali kiradi. Xodim: faqat PIN (har xodimda noyob; 5 xato = 60 soniya bloklanadi). Xodim yaratilganda login/parol so'ralmaydi (tasodifiy qo'yiladi).
 - **Kassa menyusiz:** yon menyu yo'q, tepada «Ishni tugatish» (xodim) yoki «Chiqish» (admin). Kassada Zakazlar, Qarzdorlik, Smena, Keldim/Ketdim, Mijozlar **yo'q**. Zakaz saytda Moliya ichida, smena Xodimlar → Smena ichida, qarz to'lovi saytda.
-- **Smena avtomatik:** PIN bilan kirganda davomat va smena ochiladi. Boshqa xodim kirsa yoki kun o'tsa, oldingi smena «Avtomatik yopildi» (sanalmagan, `counted = NULL`). «Ishni tugatish»da naqd pulni yozish ixtiyoriy; yozilmasa Dashboardda «sanalmadi».
+- **Smena avtomatik:** PIN bilan kirganda davomat va smena ochiladi. Boshqa xodim kirsa yoki kun o'tsa, oldingi smena «Avtomatik yopildi» (sanalmagan, `counted = NULL`). «Ishni tugatish»da qo'lda hech narsa kiritilmaydi: cheklar, savdo, naqd/karta/nasiya bazadan hisoblanadi va admin saytida (Dashboard, Xodimlar → Smena) ko'rinadi. Naqd pul sanalmaydi, shuning uchun kamomad aniqlanmaydi.
 - **Xavfsizlik:** sotuvlar smena yopilgan-yopilmaganidan qat'i nazar Dashboard'da darhol ko'rinadi (smena sotuvlari `user_id` + vaqt oralig'i bo'yicha).
 - **Kassadagi Nasiya tugmasi:** savat bo'sh bo'lsa «Yangi qarzdor» oynasi (eski qarz yozish), savatda mahsulot bo'lsa shu mahsulot nasiyaga yoziladi.
 - Adminlar xodimlar ro'yxatida/PIN ekranida ko'rinmaydi. Sozlamalar sahifasi menyudan olingan (fayli qolgan, `Settings.tsx`), Mijozlar ham (`Customers.tsx`).

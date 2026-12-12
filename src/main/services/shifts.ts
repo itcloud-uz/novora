@@ -1,4 +1,4 @@
-// Smena: kassadagi naqd pulni dastur hisobi bilan solishtirish.
+// Smena: kassadagi naqd pul va xodim savdosi dastur hisobidan olinadi.
 import { all, check, get, isAmount, now, run, today, tx, type DB } from '../db'
 import type { Shift } from '../../shared/types'
 
@@ -7,8 +7,14 @@ interface Row extends Shift { first_entry: number; last_entry: number | null }
 const SOLD = `FROM sales x WHERE x.user_id = s.user_id AND x.cancelled_at IS NULL
   AND x.created_at BETWEEN s.opened_at AND COALESCE(s.closed_at, '9999')`
 
+/** Smena savdosi yig'indisi; aralash to'lov bazada 'naqd' + card_amount. */
+const sum = (value: string) => `(SELECT COALESCE(SUM(${value}),0) ${SOLD})`
+
 const SHIFT = `SELECT s.*, u.full_name AS user_name, c.full_name AS closed_by_name,
-    (SELECT COUNT(*) ${SOLD}) AS sales, (SELECT COALESCE(SUM(total),0) ${SOLD}) AS revenue FROM shifts s
+    (SELECT COUNT(*) ${SOLD}) AS sales, ${sum('total')} AS revenue,
+    ${sum("CASE x.payment WHEN 'naqd' THEN total - card_amount ELSE 0 END")} AS cash,
+    ${sum("CASE x.payment WHEN 'karta' THEN total WHEN 'naqd' THEN card_amount ELSE 0 END")} AS card,
+    ${sum("CASE x.payment WHEN 'nasiya' THEN total ELSE 0 END")} AS credit FROM shifts s
   LEFT JOIN users u ON u.id = s.user_id LEFT JOIN users c ON c.id = s.closed_by`
 
 /** Smena davomidagi naqd harakat, manbalar bo'yicha. */
