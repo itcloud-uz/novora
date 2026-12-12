@@ -46,14 +46,6 @@ function finish(db: DB, s: Row, counted: number | null, note: string, userId: nu
     now(), userId, counted, expectedOf(db, s), note.trim(), s.id)
 }
 
-export function openShift(db: DB, cash: number, userId: number): void {
-  check(isAmount(cash), 'Kassadagi pulni kiriting')
-  tx(db, () => {
-    check(!openRow(db), 'Ochiq smena bor, avval uni yoping')
-    insert(db, cash, userId)
-  })
-}
-
 /** Xodim PIN bilan kirganda smena o'zi ochiladi; boshqa xodim yoki kechagi smena avval yopiladi. */
 export function ensureShift(db: DB, userId: number): void {
   tx(db, () => {

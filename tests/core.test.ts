@@ -224,11 +224,11 @@ describe('yangi imkoniyatlar', () => {
   })
 
   it('smena kamomadni ko\'rsatadi', () => {
-    shifts.openShift(db, 50000, U)
+    shifts.ensureShift(db, U)
     sales.createSale(db, { lines: kofe(1), payment: 'naqd' }, U)
     sales.createSale(db, { lines: kofe(1), payment: 'karta' }, U)
     expect(shifts.currentShift(db, false)!.expected).toBeNull()
-    expect(shifts.closeShift(db, 60000, '', U, false)).toMatchObject({ expected: 65000, counted: 60000 })
+    expect(shifts.closeShift(db, 10000, '', U, false)).toMatchObject({ expected: 15000, counted: 10000 })
     expect(auth.listStaff(db, today(), today())[0].shortage).toBe(5000)
     expect(() => shifts.closeShift(db, 0, '', U, true)).toThrow()
   })

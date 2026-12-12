@@ -35,7 +35,7 @@ export function StaffPage({ user }: { user: User }) {
         <button className="primary" onClick={() => setEditing({})}>+ Xodim qo'shish</button>
         </>}
       </header>
-      {tab === 'shift' ? <ShiftPanel user={user} /> : <>
+      {tab === 'shift' ? <ShiftPanel /> : <>
       <Table head={['Ism', 'Lavozim', 'Zakaz / sotuv', 'Savdo', 'Ish kuni / soati', 'Oylik', "To'langan", month ? 'Qoldi' : '', 'Kassa kamomadi', '']}>
         {staff.map((s) => (
           <tr key={s.id} className={s.active ? '' : 'cancelled'}>

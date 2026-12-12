@@ -127,9 +127,8 @@ export function createApi(host: Host) {
     'pos.receipt': staff((_, id) => host.receiptHtml(id)),
     'pos.print': staff((_, id) => host.printReceipt(id)),
 
+    // Smena faqat Kassadan ochiladi (PIN bilan kirish) va yopiladi ('work.end')
     'shift.current': staff((me) => shifts.currentShift(db(), me.role === 'admin')),
-    'shift.open': staff((me, cash) => shifts.openShift(db(), cash, me.id)),
-    'shift.close': staff((me, counted, note) => shifts.closeShift(db(), counted, String(note ?? ''), me.id, me.role === 'admin')),
     'shift.list': admin(() => shifts.listShifts(db())),
 
     'debts.list': staff(() => debts.listDebts(db())),

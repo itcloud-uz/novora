@@ -27,7 +27,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - **Xavfsizlik:** sotuvlar smena yopilgan-yopilmaganidan qat'i nazar Dashboard'da darhol ko'rinadi (smena sotuvlari `user_id` + vaqt oralig'i bo'yicha).
 - **Kassadagi Nasiya tugmasi:** savat bo'sh bo'lsa «Yangi qarzdor» oynasi (eski qarz yozish), savatda mahsulot bo'lsa shu mahsulot nasiyaga yoziladi.
 - Adminlar xodimlar ro'yxatida/PIN ekranida ko'rinmaydi. Sozlamalar sahifasi menyudan olingan (fayli qolgan, `Settings.tsx`), Mijozlar ham (`Customers.tsx`).
-- Kassa chap-o'ng bo'linishi: o'ngda savat ikkiga bo'lingan (tepa: chegirma, jami, Naqd/Karta/Nasiya; past: tanlangan mahsulotlar).
+- Kassa chap-o'ng bo'linishi: o'ngda savat ikkiga bo'lingan (tepa: chegirma, jami, raqamli klaviatura, ostida kichik Naqd/Karta/Nasiya; past: tanlangan mahsulotlar). Klaviatura tanlangan mahsulot miqdoriga (vaznda: nuqtasiz gramm, nuqtali kg) yoki chegirma maydoniga yozadi.
 - SMS (Eskiz) mavzusi **keyinga surilgan**, kodi bor, sinalmagan.
 
 ## Buyruqlar
