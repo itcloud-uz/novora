@@ -1,0 +1,168 @@
+:root {
+  --bg: #f6f5f3; --surface: #fff; --text: #1d1b19; --muted: #6b6661; --line: #e4e0da;
+  --accent: #8a4b2a; --accent-ink: #fff; --bad: #b3261e; --bad-bg: #fdecea; --warn: #8a5a00; --warn-bg: #fff4d6; --ok: #1b6e3a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); color-scheme: light }
+h1 { font-size: 22px } h2 { font-size: 17px } h3 { font-size: 15px }
+.muted { color: var(--muted) } .pre { white-space: pre-line } .pos { color: var(--ok) } .neg { color: var(--bad) }
+
+button, input, select, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 7px 12px }
+button { cursor: pointer; white-space: nowrap }
+button:hover:not(:disabled) { border-color: var(--accent) }
+button:disabled { opacity: .45; cursor: default }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+.big { padding: 14px 18px; font-size: 16px; font-weight: 600 }
+.icon { border: 0; background: none; padding: 2px 8px }
+.link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 4px 0 }
+
+.shell { display: grid; grid-template-columns: 200px 1fr; height: 100vh }
+nav { background: #2b211c; color: #f4ece6; display: flex; flex-direction: column; gap: 4px; padding: 16px 10px }
+nav button { background: none; border: 0; color: inherit; text-align: left; padding: 10px 12px }
+nav button:hover { background: #ffffff18 }
+nav button.on { background: var(--accent) }
+nav button.minor { opacity: .75; font-size: 13px }
+.brand { font-size: 20px; font-weight: 700; letter-spacing: 2px; padding: 0 12px 16px }
+.brand small { display: block; font-size: 12px; font-weight: 400; opacity: .7 }
+.spacer { flex: 1 }
+.who { padding: 8px 12px; display: flex; flex-direction: column } .who small { opacity: .7 }
+main { overflow: auto; padding: 18px 24px 40px }
+section > * + *, .panel > * + * { margin-top: 14px }
+
+.alerts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px }
+.alerts:empty { display: none }
+.alert { text-align: left; white-space: normal; border: 0 }
+.bad.alert, .badge.bad { background: var(--bad-bg); color: var(--bad) }
+.warn.alert, .badge.warn { background: var(--warn-bg); color: var(--warn) }
+.badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: #eeebe7; white-space: nowrap }
+
+.page { display: flex; flex-wrap: wrap; align-items: center; gap: 12px }
+.page h1 { margin-right: auto }
+.toolbar, .range { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+.toolbar .total { margin-left: auto }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; background: #ebe7e2; padding: 3px; border-radius: 10px }
+.tabs button { border: 0; background: none; padding: 5px 12px }
+.tabs button.on { background: var(--surface); box-shadow: 0 1px 2px #0002 }
+
+.table { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px }
+table { width: 100%; border-collapse: collapse }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle }
+th { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap }
+tr:last-child td { border-bottom: 0 }
+tr.bad td { background: var(--bad-bg) } tr.warn td { background: var(--warn-bg) }
+tr.cancelled td { color: var(--muted); text-decoration: line-through } tr.cancelled td:last-child { text-decoration: none }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px }
+td.row-actions { display: table-cell }
+td.row-actions > * { margin: 2px 6px 2px 0 }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; align-content: start }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px }
+.card dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px }
+.card dd { text-align: right }
+.recipe { font-size: 12px; flex: 1 }
+
+.pos-grid { display: grid; grid-template-columns: 1fr 360px; gap: 16px; align-items: start }
+.search { width: 100%; margin-bottom: 12px }
+.cards.small { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) }
+.tile { text-align: left; white-space: normal; min-height: 96px; align-items: flex-start }
+.tile.empty { opacity: .5 }
+.cart { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px }
+.cart-lines { max-height: calc(100vh - 360px); min-height: 80px; overflow: auto }
+.cart-line { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.cart-name { grid-column: 1 / -1; display: flex; justify-content: space-between; font-weight: 600 }
+.cart-line > button { justify-self: start }
+.stepper { display: flex; gap: 4px } .stepper input { width: 60px; text-align: center }
+.cart-total { display: flex; justify-content: space-between; font-size: 20px }
+.pay { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px }
+
+.overlay { position: fixed; inset: 0; margin: 0 !important; background: #0006; display: grid; place-items: center; padding: 20px; z-index: 10 }
+.modal { background: var(--surface); border-radius: 14px; padding: 18px; width: min(480px, 100%); max-height: 100%; overflow: auto }
+.modal.wide { width: min(760px, 100%) }
+.modal > * + *, .modal form > * + * { margin-top: 12px }
+.modal header { display: flex; justify-content: space-between; align-items: center }
+.modal .table { max-height: 55vh }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0 }
+.field > span { font-size: 12px; color: var(--muted) }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.actions { display: flex; justify-content: flex-end; gap: 8px }
+.total { font-size: 16px; font-weight: 600 }
+.recipe-row { display: grid; grid-template-columns: 1fr 100px 80px 110px auto; gap: 8px; align-items: center }
+.goods { padding-left: 18px }
+.receipt { width: 100%; height: 360px; border: 1px solid var(--line); border-radius: 8px; background: #fff }
+.inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0 }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column }
+.stat span { color: var(--muted); font-size: 12px } .stat b { font-size: 20px }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px }
+.panel-head { display: flex; justify-content: space-between; align-items: center }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; align-items: start }
+.two .panel { margin-top: 0 }
+.legend-text { color: var(--text) }
+.share { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+.share ul { list-style: none; flex: 1; min-width: 220px }
+.share li { display: grid; grid-template-columns: 12px 1fr 40px auto; gap: 8px; align-items: center; padding: 3px 0 }
+.share li i { width: 10px; height: 10px; border-radius: 3px }
+.share li span { color: var(--muted); text-align: right }
+
+.login { height: 100vh; display: grid; place-items: center }
+.login form { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px; width: 340px; display: flex; flex-direction: column; gap: 12px }
+.pinpad { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px; width: 340px; display: flex; flex-direction: column; gap: 14px; text-align: center }
+.pinpad h1 { letter-spacing: 3px }
+.dots { display: flex; justify-content: center; gap: 16px; padding: 6px }
+.dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--accent) }
+.dots i.on { background: var(--accent) }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+.keys button { font-size: 24px; font-weight: 600; padding: 16px 0 }
+/* Kassa: to'liq ekran */
+.kiosk { height: 100vh; display: flex; flex-direction: column }
+.kbar { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: #2b211c; color: #f4ece6 }
+.kbar .logo { font-size: 18px; letter-spacing: 2px; margin-right: 4px }
+.kbar button:not(.primary) { color: var(--text) }
+.kuser { margin-left: auto; opacity: .9 }
+.kiosk main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 20px }
+.kassa { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.pos-tools { display: flex; align-items: center; justify-content: flex-end; gap: 12px }
+.pos-tools .search { flex: 1; margin: 0; padding: 11px 14px; font-size: 16px }
+.kassa > .table { overflow: auto; min-height: 0 }
+.kassa .pos-grid { flex: 1; min-height: 0; grid-template-columns: 1fr 380px; grid-template-rows: 100%; align-items: stretch }
+.catalog { overflow: auto; min-height: 0; padding: 2px }
+.kassa .cards.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) }
+.kassa .tile { min-height: 112px; font-size: 15px }
+.blank { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--muted); border: 2px dashed var(--line); border-radius: 12px; text-align: center; padding: 20px }
+.blank b { font-size: 17px; color: var(--text) }
+.blank ~ .cards { display: none }
+.kassa .cart { position: static; min-height: 0; overflow: hidden; padding: 0; gap: 0 }
+/* Savat ikkiga bo'lingan: tepada to'lov, pastda tanlangan mahsulotlar */
+.cart-half { flex: 1 1 50%; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: auto }
+.cart-half.list { border-top: 2px solid var(--line) }
+.kassa .cart-lines { flex: 1; max-height: none; min-height: 60px }
+.kassa .cart-total { font-size: 30px }
+.kassa .pay { margin-top: 0 }
+.kassa .pay { flex: 1; min-height: 52px }
+.kassa .pay button { padding: 8px; font-size: 18px }
+.login h1 { letter-spacing: 3px; text-align: center } .login p { text-align: center }
+
+.toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 20; max-width: 420px }
+.toast { padding: 10px 14px; border-radius: 10px; background: #1f2a22; color: #fff; white-space: pre-line; cursor: pointer; box-shadow: 0 4px 16px #0003 }
+.toast.error { background: var(--bad) } .toast.warn { background: var(--warn) }
+
+.block { display: block }
+.swap { display: flex; gap: 6px } .swap input { flex: 1; min-width: 0 }
+.check { display: flex; gap: 8px; align-items: center }
+.photo { max-width: 100%; max-height: 60vh; border-radius: 8px; display: block }
+.photo.small { max-height: 140px }
+.code { font: 700 22px Consolas, monospace; letter-spacing: 2px; user-select: all }
+.cart-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px }
+
+/* Telefon ekrani */
+@media (max-width: 800px) {
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr }
+  nav { flex-direction: row; overflow-x: auto; padding: 8px }
+  .brand, .who, .spacer { display: none }
+  main { padding: 12px }
+  .two, .grid2, .pos-grid { grid-template-columns: 1fr }
+  .recipe-row { grid-template-columns: 1fr 90px 70px auto }
+  .recipe-row > span:nth-child(4) { display: none }
+}

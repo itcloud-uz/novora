@@ -1,0 +1,232 @@
+import { useState, type FormEvent } from 'react'
+import type { CatalogItem, DebtInput, Payment, Sale, User } from '../../../shared/types'
+import { fmtMoney, fmtSold, lineTotal, toBase, type InputUnit } from '../../../shared/units'
+import { api, Field, Input, isoDate, Modal, money, Num, num, Table, Tabs, useAction, useData, useUi } from '../ui'
+import { DebtForm } from './Payment'
+import { AddDebt } from './Debts'
+
+interface CartItem { product: CatalogItem; qty: number }
+
+export function Pos({ user }: { user: User }) {
+  const [tab, setTab] = useState<'sell' | 'receipts'>('sell')
+  const [catalog] = useData<CatalogItem[]>([], 'pos.catalog')
+  const [cart, setCart] = useState<CartItem[]>([])
+  const [search, setSearch] = useState('')
+  const [weighing, setWeighing] = useState<{ product: CatalogItem; qty?: number } | null>(null)
+  const [credit, setCredit] = useState(false)
+  const [receipt, setReceipt] = useState<number | null>(null)
+  const [discount, setDiscount] = useState('')
+  const [mixed, setMixed] = useState(false)
+  const [addingDebt, setAddingDebt] = useState(false)
+  const [maxDiscount] = useData(0, 'pos.maxDiscount')
+  const { act, busy } = useAction()
+  const { toast } = useUi()
+
+  // Narx va qoldiq doim katalogdan olinadi
+  const lines = cart.flatMap((c) => {
+    const product = catalog.find((p) => p.id === c.product.id)
+    return product ? [{ product, qty: c.qty }] : []
+  })
+  const subtotal = lines.reduce((s, l) => s + lineTotal(l.product.price, l.qty, l.product.sale_type), 0)
+  const off = money(discount) || 0
+  const total = Math.max(0, subtotal - off)
+
+  const setQty = (product: CatalogItem, qty: number) => {
+    if (product.prep_type === 'oldindan' && qty > product.stock) {
+      toast(`${product.name}: tayyor qoldiq faqat ${fmtSold(product.stock, product.sale_type)}`, 'warn')
+      qty = product.stock
+    }
+    setCart((prev) => {
+      if (qty <= 0) return prev.filter((c) => c.product.id !== product.id)
+      return prev.some((c) => c.product.id === product.id)
+        ? prev.map((c) => (c.product.id === product.id ? { product, qty } : c))
+        : [...prev, { product, qty }]
+    })
+  }
+  const add = (p: CatalogItem) => {
+    if (p.prep_type === 'oldindan' && p.stock === 0) return toast(`${p.name}: tayyor qoldiq yo'q`, 'warn')
+    const inCart = cart.find((c) => c.product.id === p.id)?.qty ?? 0
+    if (p.sale_type === 'vazn') setWeighing({ product: p, qty: inCart || undefined })
+    else setQty(p, inCart + 1)
+  }
+
+  const sell = async (payment: Payment, debt?: DebtInput, card?: number) => {
+    let sale: Sale | undefined
+    const ok = await act(async () => {
+      sale = await api<Sale>('pos.sell', { lines: lines.map((l) => ({ productId: l.product.id, qty: l.qty })), payment, debt, card, discount: off })
+    }, 'Sotuv saqlandi')
+    if (ok) {
+      setCart([])
+      setDiscount('')
+      setMixed(false)
+      setCredit(false)
+      setReceipt(sale!.id)
+    }
+  }
+
+  return (
+    <section className="kassa">
+      <header className="pos-tools">
+        {tab === 'sell' && <Input className="search" placeholder="Mahsulot qidirish..." value={search} onValue={setSearch} autoFocus />}
+        <Tabs value={tab} onChange={setTab} tabs={[['sell', 'Sotuv'], ['receipts', 'Cheklar']]} />
+      </header>
+      {tab === 'receipts' ? <Receipts admin={user.role === 'admin'} onOpen={setReceipt} /> : (
+        <div className="pos-grid">
+          <div className="catalog">
+            {!catalog.length && (
+              <div className="blank"><b>Hozircha mahsulot yo'q</b><span>Mahsulotlarni Admin boshqaruv saytida qo'shadi</span></div>
+            )}
+            <div className="cards small">
+              {catalog.filter((p) => p.name.toLowerCase().includes(search.toLowerCase())).map((p) => (
+                <button key={p.id} className={`card tile ${p.prep_type === 'oldindan' && p.stock === 0 ? 'empty' : ''}`} onClick={() => add(p)}>
+                  <b>{p.name}</b>
+                  <span>{fmtMoney(p.price)}{p.sale_type === 'vazn' && ' / kg'}</span>
+                  <small>{p.prep_type === 'oldindan' ? `Qoldiq: ${fmtSold(p.stock, p.sale_type)}` : 'Buyurtmaga'}</small>
+                  {p.expired > 0 && <small className="badge bad">muddati o'tgan: {fmtSold(p.expired, p.sale_type)}</small>}
+                </button>
+              ))}
+            </div>
+          </div>
+          <aside className="cart">
+            <div className="cart-half">
+              {lines.length > 0 && maxDiscount > 0 && (
+                <Field label={maxDiscount < 100 ? `Chegirma, so'm (${maxDiscount}% gacha)` : "Chegirma, so'm"}>
+                  <Num value={discount} onValue={setDiscount} placeholder="0" />
+                </Field>
+              )}
+              <div className="cart-total"><span>Jami</span><b>{fmtMoney(total)}</b></div>
+              <div className="pay">
+                <button className="primary big" disabled={!lines.length || busy} onClick={() => sell('naqd')}>Naqd</button>
+                <button className="primary big" disabled={!lines.length || busy} onClick={() => sell('karta')}>Karta</button>
+                <button className="big" disabled={busy} onClick={() => (lines.length ? setCredit(true) : setAddingDebt(true))}>Nasiya</button>
+              </div>
+              {lines.length > 0 && (
+                <div className="cart-links">
+                  <button className="link" onClick={() => setMixed(true)}>Aralash to'lov (naqd + karta)</button>
+                  <button className="link" onClick={() => { setCart([]); setDiscount('') }}>Savatni tozalash</button>
+                </div>
+              )}
+            </div>
+            <div className="cart-half list">
+              <h2>Savat{lines.length > 0 && ` (${lines.length})`}</h2>
+              <div className="cart-lines">
+                {!lines.length && <p className="muted">Mahsulot tanlang</p>}
+                {lines.map(({ product, qty }) => (
+                  <div className="cart-line" key={product.id}>
+                    <div className="cart-name">{product.name}<button className="icon" aria-label="Olib tashlash" onClick={() => setQty(product, 0)}>✕</button></div>
+                    {product.sale_type === 'vazn' ? (
+                      <button onClick={() => setWeighing({ product, qty })}>{fmtSold(qty, 'vazn')}</button>
+                    ) : (
+                      <span className="stepper">
+                        <button aria-label="Kamaytirish" onClick={() => setQty(product, qty - 1)}>−</button>
+                        <input aria-label={`${product.name} soni`} inputMode="numeric" value={qty}
+                          onChange={(e) => setQty(product, Number(e.target.value.replace(/\D/g, '')) || 1)} />
+                        <button aria-label="Ko'paytirish" onClick={() => setQty(product, qty + 1)}>+</button>
+                      </span>
+                    )}
+                    <b>{fmtMoney(lineTotal(product.price, qty, product.sale_type))}</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+      {weighing && <Weigh {...weighing} onClose={() => setWeighing(null)} onSave={(q) => { setQty(weighing.product, q); setWeighing(null) }} />}
+      {credit && (
+        <DebtForm total={total} busy={busy} onClose={() => setCredit(false)} onSubmit={(d) => sell('nasiya', d)}
+          goods={lines.map((l) => `${l.product.name} — ${fmtSold(l.qty, l.product.sale_type)}`)} />
+      )}
+      {mixed && <Mixed total={total} busy={busy} onClose={() => setMixed(false)} onPay={(card) => sell('aralash', undefined, card)} />}
+      {addingDebt && <AddDebt onClose={() => setAddingDebt(false)} />}
+      {receipt !== null && <ReceiptModal id={receipt} onClose={() => setReceipt(null)} />}
+    </section>
+  )
+}
+
+function Mixed({ total, busy, onPay, onClose }: { total: number; busy: boolean; onPay: (card: number) => void; onClose: () => void }) {
+  const [cash, setCash] = useState('')
+  const card = total - money(cash)
+  const ok = money(cash) > 0 && card > 0
+  return (
+    <Modal title="Aralash to'lov" onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); if (ok) onPay(card) }}>
+        <p className="total">Jami: {fmtMoney(total)}</p>
+        <Field label="Naqd berilgan qismi (so'm)"><Num value={cash} onValue={setCash} autoFocus /></Field>
+        <p className="total">Kartadan: {fmtMoney(Math.max(0, card))}</p>
+        <div className="actions">
+          <button type="button" onClick={onClose}>Bekor</button>
+          <button className="primary" disabled={!ok || busy}>To'lovni tasdiqlash</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function Weigh({ product, qty, onSave, onClose }: { product: CatalogItem; qty?: number; onSave: (grams: number) => void; onClose: () => void }) {
+  const [value, setValue] = useState(qty ? String(qty) : '')
+  const [unit, setUnit] = useState<InputUnit>('g')
+  const grams = toBase(num(value) || 0, unit)
+  const submit = (e: FormEvent) => { e.preventDefault(); if (grams > 0) onSave(grams) }
+  return (
+    <Modal title={`${product.name}: vazni`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <div className="grid2">
+          <Field label="Vazn"><Num value={value} onValue={setValue} autoFocus /></Field>
+          <Field label="Birlik">
+            <select value={unit} onChange={(e) => setUnit(e.target.value as InputUnit)}><option>g</option><option>kg</option></select>
+          </Field>
+        </div>
+        <p className="total">{fmtMoney(lineTotal(product.price, grams, 'vazn'))}</p>
+        <div className="actions">
+          <button type="button" onClick={onClose}>Bekor</button>
+          <button className="primary" disabled={grams <= 0}>Savatga</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export function ReceiptModal({ id, onClose }: { id: number; onClose: () => void }) {
+  const [html] = useData('', 'pos.receipt', id)
+  const { act, busy } = useAction()
+  return (
+    <Modal title={`Chek №${id}`} onClose={onClose}>
+      {html ? <iframe className="receipt" title="Chek" srcDoc={html} sandbox="allow-same-origin" /> : <div className="receipt" />}
+      <div className="actions">
+        <button onClick={onClose}>Yopish</button>
+        <button className="primary" disabled={busy} autoFocus onClick={() => act(() => api('pos.print', id))}>Chop etish</button>
+      </div>
+    </Modal>
+  )
+}
+
+function Receipts({ admin, onOpen }: { admin: boolean; onOpen: (id: number) => void }) {
+  const [date, setDate] = useState(isoDate())
+  const [sales] = useData<Sale[]>([], 'pos.sales', date)
+  const { act } = useAction()
+  const { confirm } = useUi()
+  return (
+    <>
+      {admin && <p><input type="date" aria-label="Sana" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></p>}
+      <Table head={['№', 'Vaqt', 'Mahsulotlar', 'Summa', "To'lov", 'Kassir', '']} empty="Bu kunda sotuv yo'q">
+        {sales.map((s) => (
+          <tr key={s.id} className={s.cancelled_at ? 'cancelled' : ''}>
+            <td>{s.id}</td><td>{s.created_at.slice(11, 16)}</td>
+            <td>{s.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')}</td>
+            <td>{fmtMoney(s.total)}</td>
+            <td>{s.payment}{s.customer && `: ${s.customer}`}</td>
+            <td>{s.user_name}</td>
+            <td className="row-actions">
+              <button onClick={() => onOpen(s.id)}>Chek</button>
+              {s.cancelled_at ? <span className="badge">bekor qilingan</span> : admin && (
+                <button onClick={async () => (await confirm(`Chek №${s.id} bekor qilinsinmi? Qoldiq va pul qaytariladi.`))
+                  && act(() => api('pos.cancel', s.id), 'Sotuv bekor qilindi')}>Bekor qilish</button>
+              )}
+            </td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  )
+}
