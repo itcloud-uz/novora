@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { KitchenOrder, User } from '../../../shared/types'
+import type { KitchenOrder, KitchenProduct, User } from '../../../shared/types'
+import { ProductPic } from '../menuPhotos'
+import { BakeForm } from './Products'
 import { fmtSold } from '../../../shared/units'
-import { api, isoDate, useAction, useData, useUi } from '../ui'
+import { api, isoDate, Tabs, useAction, useData, useUi } from '../ui'
 
 const COLUMNS: { status: KitchenOrder['status']; title: string }[] = [
   { status: 'yangi', title: 'Yangi' },
@@ -79,6 +81,7 @@ function Board({ user, onLogout }: { user: User; onLogout: () => void }) {
   const { changed } = useUi()
   const { act, busy } = useAction()
   const seen = useRef<Set<number> | null>(null)
+  const [view, setView] = useState<'orders' | 'bake'>('orders')
 
   // Buyurtmalar o'zi yangilanib turadi
   useEffect(() => {
@@ -103,12 +106,13 @@ function Board({ user, onLogout }: { user: User; onLogout: () => void }) {
     <div className="kitchen">
       <header className="kitchen-bar">
         <b>NOVORA · Oshxona</b>
-        <span className="muted">{orders.filter((o) => o.status !== 'tayyor').length} ta buyurtma tayyorlanishi kerak</span>
+        <Tabs value={view} onChange={setView} tabs={[['orders', 'Buyurtmalar'], ['bake', 'Pishirish']]} />
+        {view === 'orders' && <span className="muted">{orders.filter((o) => o.status !== 'tayyor').length} ta buyurtma tayyorlanishi kerak</span>}
         <span className="grow" />
         <span>{user.full_name}</span>
         <button onClick={onLogout}>Chiqish</button>
       </header>
-      <div className="kitchen-cols">
+      {view === 'bake' ? <BakeBoard /> : <div className="kitchen-cols">
         {COLUMNS.map((col) => {
           const list = orders.filter((o) => o.status === col.status)
           return (
@@ -131,7 +135,28 @@ function Board({ user, onLogout }: { user: User; onLogout: () => void }) {
             </section>
           )
         })}
+      </div>}
+    </div>
+  )
+}
+
+/** Pishirish: faqat mahsulot va «Pishirildi» tugmasi */
+function BakeBoard() {
+  const [products] = useData<KitchenProduct[]>([], 'kitchen.products')
+  const [baking, setBaking] = useState<KitchenProduct | null>(null)
+  return (
+    <div className="bake-board">
+      {!products.length && <p className="muted">Oldindan pishiriladigan mahsulot yo'q</p>}
+      <div className="bake-grid">
+        {products.map((p) => (
+          <article key={p.id} className="bcard">
+            <ProductPic name={p.name} image={p.image} />
+            <div className="binfo"><b>{p.name}</b><span className="muted">Tayyor: {fmtSold(p.stock, p.sale_type)}</span></div>
+            <button className="primary big" onClick={() => setBaking(p)}>Pishirildi</button>
+          </article>
+        ))}
       </div>
+      {baking && <BakeForm product={baking} action="kitchen.bake" onClose={() => setBaking(null)} />}
     </div>
   )
 }

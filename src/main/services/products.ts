@@ -1,6 +1,6 @@
 import { all, check, get, isAmount, isCount, now, run, today, tx, type DB } from '../db'
 import { consume, restore, shortages } from './stock'
-import type { Batch, CatalogItem, Product, ProductInput, RecipeItem } from '../../shared/types'
+import type { Batch, CatalogItem, KitchenProduct, Product, ProductInput, RecipeItem } from '../../shared/types'
 
 const STOCK = '(SELECT COALESCE(SUM(remaining_qty),0) FROM batches WHERE product_id = p.id AND cancelled_at IS NULL)'
 
@@ -31,6 +31,12 @@ export function catalog(db: DB): CatalogItem[] {
       (SELECT COALESCE(SUM(remaining_qty),0) FROM batches b WHERE b.product_id = p.id AND p.shelf_days > 0
         AND date(b.created_at, '+' || p.shelf_days || ' days') <= ?) AS expired
     FROM products p WHERE archived = 0 ORDER BY name`, today())
+}
+
+/** Oshxona: oldindan pishiriladigan mahsulotlar (narxsiz). */
+export function kitchenProducts(db: DB): KitchenProduct[] {
+  return catalog(db).filter((p) => p.prep_type === 'oldindan')
+    .map((p) => ({ id: p.id, name: p.name, sale_type: p.sale_type, stock: p.stock, image: p.image }))
 }
 
 export function saveProduct(db: DB, p: ProductInput): void {

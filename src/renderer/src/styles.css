@@ -365,3 +365,15 @@ header.page > button.on { border-color: var(--accent); background: #f6ece6 }
 .kcard button { padding: 12px; font-size: 18px }
 .badge.ready { background: #dcf3e4; color: var(--ok) }
 @media (max-width: 900px) { .kitchen-cols { grid-template-columns: 1fr; overflow: auto } .kcol { overflow: visible } }
+
+/* Oshxona: pishirish bo'limi */
+.kitchen-bar .tabs { background: #ffffff14 }
+.kitchen-bar .tabs button { color: #f4ece6 }
+.kitchen-bar .tabs button.on { background: #f4ece6; color: #2b211c }
+.bake-board { flex: 1; min-height: 0; overflow: auto; padding: 14px }
+.bake-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px }
+.bcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; grid-template-columns: 72px 1fr; gap: 6px 14px; align-items: center }
+.bcard > img, .bcard > .emo { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; display: flex; align-items: center; justify-content: center; font-size: 36px; font-style: normal }
+.bcard .binfo { display: flex; flex-direction: column; gap: 2px; font-size: 20px }
+.bcard .binfo .muted { font-size: 14px }
+.bcard button { grid-column: 1 / -1; padding: 14px; font-size: 20px }

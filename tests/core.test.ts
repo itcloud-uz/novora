@@ -501,6 +501,21 @@ describe('oshxona paneli', () => {
     expect(fin.kitchenOrders(db)).toHaveLength(0)
   })
 
+  it('oshxona: pishiriladigan mahsulotlar narxsiz, pishirildi qoldiqqa qo\'shiladi', async () => {
+    auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321' })
+    const call = createApi({ db: () => db } as Host)
+    const kitchen = { user: null, kitchen: true }
+    await call(kitchen, 'kitchen.pin', ['4321'])
+    const list = (await call(kitchen, 'kitchen.products', [])) as { id: number; name: string }[]
+    expect(list.map((p) => p.name)).toContain('san-sebastyan')
+    expect(list.map((p) => p.name)).not.toContain('kofe')
+    expect(list[0]).not.toHaveProperty('price')
+    const before = prod('san-sebastyan').stock
+    await call(kitchen, 'kitchen.bake', [prod('san-sebastyan').id, 1])
+    expect(prod('san-sebastyan').stock).toBe(before + 1)
+    await expect(call(kitchen, 'products.bake', [prod('san-sebastyan').id, 1])).rejects.toThrow(/ruxsat yo'q/)
+  })
+
   it('PIN bilan kirgan oshxona xodimi faqat oshxona amallarini bajaradi', async () => {
     auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321' })
     const call = createApi({ db: () => db } as Host)

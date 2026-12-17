@@ -193,14 +193,17 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
   )
 }
 
-function BakeForm({ product, onClose }: { product: Product; onClose: () => void }) {
+/** Pishirildi oynasi. action: admin saytida 'products.bake', oshxona panelida 'kitchen.bake'. */
+export function BakeForm({ product, action = 'products.bake', onClose }: {
+  product: { id: number; name: string; sale_type: SaleType }; action?: string; onClose: () => void
+}) {
   const weight = product.sale_type === 'vazn'
   const [qty, setQty] = useState('')
   const [unit, setUnit] = useState<InputUnit>(weight ? 'kg' : 'dona')
   const { act, busy } = useAction()
   const save = async (e: FormEvent) => {
     e.preventDefault()
-    const ok = await act(() => api('products.bake', product.id, toBase(num(qty), unit)), `${product.name}: qoldiqqa qo'shildi`)
+    const ok = await act(() => api(action, product.id, toBase(num(qty), unit)), `${product.name}: qoldiqqa qo'shildi`)
     if (ok) onClose()
   }
   return (

@@ -198,6 +198,8 @@ export function createApi(host: Host) {
     'orders.start': staff((_, id) => fin.startOrder(db(), id)),
     'orders.deliver': staff((me, id, payment, debt) => fin.deliverOrder(db(), id, payment, me.id, debt)),
     'kitchen.orders': staff(() => fin.kitchenOrders(db())),
+    'kitchen.products': staff(() => products.kitchenProducts(db())),
+    'kitchen.bake': staff((me, id, qty) => products.bake(db(), id, qty, me.id)),
     'kitchen.start': staff((_, id) => fin.startOrder(db(), id)),
     'kitchen.ready': staff((_, id) => fin.readyOrder(db(), id)),
     'kitchen.reopen': staff((_, id) => fin.reopenOrder(db(), id)),

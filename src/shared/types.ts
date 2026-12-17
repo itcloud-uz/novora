@@ -104,6 +104,9 @@ export interface OrderInput {
   note?: string; ready_time?: string; address?: string; photo?: string
 }
 
+/** Oshxona ekrani uchun pishiriladigan mahsulot: narx va tannarxsiz. */
+export interface KitchenProduct { id: number; name: string; sale_type: SaleType; stock: number; image: string | null }
+
 /** Oshxona ekrani uchun zakaz: narx va to'lov ma'lumotisiz. */
 export interface KitchenOrder {
   id: number; customer_name: string; ready_date: string; ready_time: string; note: string; created_at: string
