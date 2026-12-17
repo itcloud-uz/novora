@@ -6,7 +6,7 @@ Hozirgi versiya: **1.4.4**. Bu fayl keyingi sessiya uchun ishga tushirish eslatm
 ## Nima bu
 Windows uchun dastur. Ikki qism, bitta jarayon:
 - **Kassa (.exe oynasi):** faqat sotuv. Xodim 4 xonali PIN bilan kiradi.
-- **Admin sayti:** `http://localhost:3000` (exe ishlab turganda). Dashboard, Maxsulotlar, Ombor, Moliya, Qarzdorlik, Xodimlar. Telefondan ham ochiladi (LAN).
+- **Admin sayti:** `http://localhost:3000` (exe ishlab turganda). Dashboard, Maxsulotlar, Ombor, Ta'minotchilar, Kassa (kirim-chiqim), Moliya, Xodimlar. Telefondan ham ochiladi (LAN).
 - Ma'lumot: mahalliy SQLite (`node:sqlite`), internet shart emas.
 
 ## Stack
@@ -18,23 +18,30 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - `src/main/services/*`: auth, shifts, sales, stock, finance, debts, reports, sms, products.
 - `src/main/index.ts` (oyna, zaxira, server), `web.ts`, `tray.ts` (oyna yopilsa trayga tushadi, sayt ishlashda davom etadi), `jobs.ts`, `receipt.ts`.
 - `src/renderer/src/App.tsx`: menyu, Login/PinPad, Kassa qobig'i (`isDesktop` bo'yicha). `pages/*`: sahifalar. `ui.tsx`: umumiy komponentlar.
-- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 34 ta test.
+- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 48 ta test.
 
 ## Qoidalar (qaror qilingan)
 - **Rollar:** `admin` va `cashier` (ekranda «Xodim»). Admin: login+parol, kassaga «Admin kirishi» orqali kiradi. Xodim: faqat PIN (har xodimda noyob; 5 xato = 60 soniya bloklanadi). Xodim yaratilganda login/parol so'ralmaydi (tasodifiy qo'yiladi).
-- **Kassa menyusiz:** yon menyu yo'q, tepada «Ishni tugatish» (xodim) yoki «Chiqish» (admin). Kassada Zakazlar, Qarzdorlik, Smena, Keldim/Ketdim, Mijozlar **yo'q**. Zakaz saytda Moliya ichida, smena Xodimlar → Smena ichida, qarz to'lovi saytda.
-- **Smena avtomatik:** PIN bilan kirganda davomat va smena ochiladi. Boshqa xodim kirsa yoki kun o'tsa, oldingi smena «Avtomatik yopildi» (sanalmagan, `counted = NULL`). «Ishni tugatish»da qo'lda hech narsa kiritilmaydi: cheklar, savdo, naqd/karta/nasiya bazadan hisoblanadi va admin saytida (Dashboard, Xodimlar → Smena) ko'rinadi. Naqd pul sanalmaydi, shuning uchun kamomad aniqlanmaydi.
+- **Kassa menyusiz:** yon menyu yo'q, tepada «Ishni tugatish» (xodim) yoki «Chiqish» (admin). Kassada Zakazlar, Qarzdorlik, Smena, Keldim/Ketdim, Mijozlar **yo'q**. Zakaz saytda Moliya ichida, kassirlar (smena) hisobi Moliya → Kassirlar ichida, qarz to'lovi saytda.
+- **Smena avtomatik:** PIN bilan kirganda davomat va smena ochiladi. Boshqa xodim kirsa yoki kun o'tsa, oldingi smena «Avtomatik yopildi» (sanalmagan, `counted = NULL`). «Ishni tugatish»da qo'lda hech narsa kiritilmaydi: cheklar, savdo, naqd/karta/nasiya bazadan hisoblanadi va admin saytida (Dashboard, Moliya → Kassirlar) ko'rinadi. Naqd pul sanalmaydi, shuning uchun kamomad aniqlanmaydi.
 - **Xavfsizlik:** sotuvlar smena yopilgan-yopilmaganidan qat'i nazar Dashboard'da darhol ko'rinadi (smena sotuvlari `user_id` + vaqt oralig'i bo'yicha).
 - **Kassadagi Nasiya tugmasi:** savat bo'sh bo'lsa «Yangi qarzdor» oynasi (eski qarz yozish), savatda mahsulot bo'lsa shu mahsulot nasiyaga yoziladi.
 - Adminlar xodimlar ro'yxatida/PIN ekranida ko'rinmaydi. Sozlamalar sahifasi menyudan olingan (fayli qolgan, `Settings.tsx`), Mijozlar ham (`Customers.tsx`).
-- Kassa chap-o'ng bo'linishi: o'ngda savat ikkiga bo'lingan (tepa: chegirma, jami, raqamli klaviatura, ostida kichik Naqd/Karta/Nasiya; past: tanlangan mahsulotlar). Klaviatura tanlangan mahsulot miqdoriga (vaznda: nuqtasiz gramm, nuqtali kg) yoki chegirma maydoniga yozadi.
+- **Ta'minotchilar** (menyu): kirimda ta'minotchi tanlanadi; `nasiya` kirim kassaga tegmaydi, to'lov shu bo'limda. **Pul qarzi**: mahsulotsiz berilgan/olingan pul; alohida ro'yxati menyuda yo'q (`Loans.tsx` qolgan), Kirim-chiqimdan yoziladi va to'lanadi. **Kirim-chiqim** (saytdagi «Kassa» menyu bo'limi, `CashPage`): barcha `cash_entries` va qo'lda kirim/chiqim (`source='qolda'`, foyda hisobiga faqat ijara/kommunal/oylik chiqimi kiradi). Qo'lda yozuvda turi (qarzdorlar: mijoz/pul qarzi to'lovi yoki yangi qarz, `ref`/`ref_id`; ta'minotchi tanlanadi: kirim qarzni oshiradi, chiqim kamaytiradi), hisob (naqd/karta), sana-soat bor va tahrirlanadi; o'zgarishlar `cash_log` da saqlanadi. Sahifa: kartalar va kunlar bo'yicha tarix (har amalda hisob qoldig'i). Tepasida plastik karta ko'rinishida naqd, karta, olgan/bergan qarzlar (qizil), korxona balansi va ta'minotchilar (`money.summary`). Mantiq `services/money.ts` da.
+- **Ish haqi** (`services/payroll.ts`, Moliya → Ish haqi): xodimda `pay_type` = oylik | soat | foiz | dona (sotilgan har donaga `item_rate`, vaznli qator = 1 dona). Soatbay: PIN bilan kirgandan «Ishni tugatish»gacha (bugun ochig'i hozirgacha; oldingi kundan qolgani «tugatilmagan», 0). Foizli: o'z sotuvlari jamidan %. Stavka `attendance.rate` va `sales.staff_percent` / `sales.staff_item` ga yoziladi, o'zgarsa tarix siljimaydi.
+- **Moliya → Qarzdorlik** (`Debtors.tsx`, `services/debtors.ts`): qarzdor kartochkasi (ism, telefon, manzil), ombor mahsulotini berdik/oldik (kg, litr, dona; ombor o'zgaradi), to'lovlar, tahrirlash. Kassadagi nasiya telefon bo'yicha kartochkaga bog'lanadi. Ro'yxat ikki ustun (biz qarzmiz / bizga qarz), yopilgan hisobda yashil ✓. Menyudagi alohida «Qarzdorlik» bo'limi olib tashlangan (`Debts.tsx` qolgan: `DebtModal`, `AddDebt` ishlatiladi).
+- Kassa chap-o'ng bo'linishi: o'ngda savat ikkiga bo'lingan (tepa: jami, raqamli klaviatura, ostida kichik Naqd/Karta/Nasiya; past: tanlangan mahsulotlar). Klaviatura tanlangan mahsulot miqdoriga (vaznda: nuqtasiz gramm, nuqtali kg) yoki chegirma maydoniga yozadi. Chegirma savatda emas: tepa qatorda «Ishni tugatish»dan keyingi «Chegirma» tugmasi bosilganda maydon chiqadi.
+- **Chegirma** so'mda; eng ko'pi savat jamining `max_discount` foizi (maydonda «N gacha» eslatmasi, ortig'i qirqiladi).
+- **Mahsulot rasmi:** nomga qarab tayyor surat (`renderer/src/menuPhotos.tsx`, `assets/menu/*.jpg`), topilmasa emoji (`shared/emoji.ts`); mahsulotga o'z rasmini ham yuklash mumkin (`products.image`, 128 px JPEG). Kassada ko'rsatish Maxsulotlar bo'limidagi «Rasm» tugmasi bilan (`settings.show_pics`). Admin sayti `out/renderer` dagi tayyor build'dan beriladi: dev rejimda saytni yangilash uchun `npx electron-vite build` kerak.
+- **Yetkazish:** savat sarlavhasidagi «Yetkazish» tugmasi (telefon, manzil, haq; haq jamiga qo'shiladi, `sales.kind/contact_phone/address/delivery_fee`).
+- **Kassada «Buyurtma»** (Sotuv | Cheklar | Buyurtma tabi): savatdagi mahsulotlar telefon bilan to'lovsiz zakaz qilib saqlanadi (`orders.create`, avans 0), alohida bo'limda ro'yxat, ustiga bosilsa to'lov (`OrderPay.tsx`), «Atmen» bekor qiladi (xodim ham). Tayyor qoldiq buyurtmada band qilinmaydi, to'lov paytida tekshiriladi.
 - SMS (Eskiz) mavzusi **keyinga surilgan**, kodi bor, sinalmagan.
 
 ## Buyruqlar
 ```powershell
 npm install
 npx tsc --noEmit            # tur tekshiruvi
-npx vitest run              # 34 ta test
+npx vitest run              # 48 ta test
 npm run dev                 # ishlab chiqish
 $env:CSC_IDENTITY_AUTO_DISCOVERY='false'; npm run dist   # release\NOVORA-Setup-X.Y.Z.exe va release\win-unpacked\NOVORA.exe
 ```

@@ -1,16 +1,21 @@
-import { useState, type FormEvent } from 'react'
-import type { CatalogItem, DebtInput, Payment, Sale, User } from '../../../shared/types'
+import { useEffect, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { ProductPic } from '../menuPhotos'
+import type { CatalogItem, DebtInput, Order, Payment, Sale, SaleKind, User } from '../../../shared/types'
 import { fmtMoney, fmtSold, lineTotal, toBase, type InputUnit } from '../../../shared/units'
 import { api, Field, Input, isoDate, Modal, money, Num, num, Table, Tabs, useAction, useData, useUi } from '../ui'
 import { DebtForm } from './Payment'
 import { AddDebt } from './Debts'
+import { isOpenOrder, KassaOrders, OrderSave } from './KassaOrders'
 
 interface CartItem { product: CatalogItem; qty: number }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '.']
 
 export function Pos({ user }: { user: User }) {
-  const [tab, setTab] = useState<'sell' | 'receipts'>('sell')
+  const [tab, setTab] = useState<'sell' | 'receipts' | 'orders'>('sell')
+  const [ordering, setOrdering] = useState(false)
+  const [orders] = useData<Order[]>([], 'orders.list')
   const [catalog] = useData<CatalogItem[]>([], 'pos.catalog')
   const [cart, setCart] = useState<CartItem[]>([])
   const [search, setSearch] = useState('')
@@ -18,11 +23,21 @@ export function Pos({ user }: { user: User }) {
   const [credit, setCredit] = useState(false)
   const [receipt, setReceipt] = useState<number | null>(null)
   const [discount, setDiscount] = useState('')
+  // Sotuv turi: zal (standart) yoki yetkazish
+  const [kind, setKind] = useState<SaleKind>('zal')
+  const [phone, setPhone] = useState('')
+  const [address, setAddress] = useState('')
+  const [fee, setFee] = useState('')
+  // Rasm ko'rinishi Maxsulotlar bo'limidagi «Rasm» tugmasi bilan boshqariladi
+  const [pics] = useData(true, 'pos.showPics')
   const [mixed, setMixed] = useState(false)
   const [addingDebt, setAddingDebt] = useState(false)
   // Ekrandagi klaviatura tanlangan mahsulot miqdoriga yoki chegirmaga yozadi
   const [target, setTarget] = useState<number | 'discount' | null>(null)
   const [typed, setTyped] = useState('')
+  const [discountOpen, setDiscountOpen] = useState(false)
+  const [header, setHeader] = useState<HTMLElement | null>(null)
+  useEffect(() => setHeader(document.getElementById('kbar-slot')), [])
   const [maxDiscount] = useData(0, 'pos.maxDiscount')
   const { act, busy } = useAction()
   const { toast } = useUi()
@@ -33,8 +48,12 @@ export function Pos({ user }: { user: User }) {
     return product ? [{ product, qty: c.qty }] : []
   })
   const subtotal = lines.reduce((s, l) => s + lineTotal(l.product.price, l.qty, l.product.sale_type), 0)
-  const off = money(discount) || 0
-  const total = Math.max(0, subtotal - off)
+  // Chegirma so'mda; eng ko'pi savatdagi mahsulotlar jamining maxDiscount foizi
+  const limit = Math.floor(subtotal * maxDiscount / 100)
+  const setOff = (v: string) => setDiscount(v !== '' && (money(v) || 0) > limit ? String(limit) : v)
+  const off = Math.min(money(discount) || 0, limit)
+  const feeSum = kind === 'yetkazish' ? money(fee) || 0 : 0
+  const total = Math.max(0, subtotal - off) + feeSum
 
   const discounting = target === 'discount' && lines.length > 0 && maxDiscount > 0
   const active = discounting ? undefined : lines.find((l) => l.product.id === target) ?? lines[lines.length - 1]
@@ -61,7 +80,7 @@ export function Pos({ user }: { user: User }) {
 
   const press = (key: string) => {
     if (discounting) {
-      if (key !== '.') setDiscount(key === '⌫' ? discount.slice(0, -1) : discount + key)
+      if (key !== '.') setOff(key === '⌫' ? discount.slice(0, -1) : discount + key)
       return
     }
     if (!active) return
@@ -84,11 +103,13 @@ export function Pos({ user }: { user: User }) {
   const sell = async (payment: Payment, debt?: DebtInput, card?: number) => {
     let sale: Sale | undefined
     const ok = await act(async () => {
-      sale = await api<Sale>('pos.sell', { lines: lines.map((l) => ({ productId: l.product.id, qty: l.qty })), payment, debt, card, discount: off })
+      sale = await api<Sale>('pos.sell', { lines: lines.map((l) => ({ productId: l.product.id, qty: l.qty })), payment, debt, card, discount: off, kind, phone, address, fee: feeSum })
     }, 'Sotuv saqlandi')
     if (ok) {
       setCart([])
       setDiscount('')
+      setKind('zal'); setPhone(''); setAddress(''); setFee('')
+      setDiscountOpen(false)
       setMixed(false)
       setCredit(false)
       pick(null)
@@ -100,9 +121,25 @@ export function Pos({ user }: { user: User }) {
     <section className="kassa">
       <header className="pos-tools">
         {tab === 'sell' && <Input className="search" placeholder="Mahsulot qidirish..." value={search} onValue={setSearch} autoFocus />}
-        <Tabs value={tab} onChange={setTab} tabs={[['sell', 'Sotuv'], ['receipts', 'Cheklar']]} />
+        {/* Savatda mahsulot bo'lsa «Buyurtma» uni buyurtma qilib saqlaydi, bo'lmasa bo'limni ochadi */}
+        <Tabs value={tab} tabs={[['sell', 'Sotuv'], ['receipts', 'Cheklar'], ['orders', `Buyurtma${orders.filter(isOpenOrder).length > 0 ? ` (${orders.filter(isOpenOrder).length})` : ''}`]]}
+          onChange={(next) => (next === 'orders' && tab === 'sell' && lines.length ? setOrdering(true) : setTab(next))} />
       </header>
-      {tab === 'receipts' ? <Receipts admin={user.role === 'admin'} onOpen={setReceipt} /> : (
+      {header && tab === 'sell' && maxDiscount > 0 && createPortal(
+        <div className="kdiscount">
+          <button className={discountOpen && lines.length > 0 ? 'on' : ''} disabled={!lines.length}
+            onClick={() => { setDiscountOpen(!discountOpen); pick(discountOpen ? null : 'discount') }}>
+            Chegirma{off > 0 && `: ${fmtMoney(off)}`}
+          </button>
+          {discountOpen && lines.length > 0 && (
+            <Num aria-label="Chegirma, so'm" value={discount} onValue={setOff} autoFocus
+              placeholder={`${fmtMoney(limit)} gacha`} onFocus={() => pick('discount')}
+              onKeyDown={(e) => { if (e.key === 'Enter') { setDiscountOpen(false); pick(null) } }} />
+          )}
+        </div>, header)}
+      {tab === 'receipts' ? <Receipts admin={user.role === 'admin'} onOpen={setReceipt} /> : tab === 'orders' ? (
+        <KassaOrders onPaid={setReceipt} />
+      ) : (
         <div className="pos-grid">
           <div className="catalog">
             {!catalog.length && (
@@ -110,10 +147,11 @@ export function Pos({ user }: { user: User }) {
             )}
             <div className="cards small">
               {catalog.filter((p) => p.name.toLowerCase().includes(search.toLowerCase())).map((p) => (
-                <button key={p.id} className={`card tile ${p.prep_type === 'oldindan' && p.stock === 0 ? 'empty' : ''}`} onClick={() => add(p)}>
+                <button key={p.id} className={`card tile ${pics ? 'pic' : ''} ${p.prep_type === 'oldindan' && p.stock === 0 ? 'empty' : ''}`} onClick={() => add(p)}>
+                  {pics && <ProductPic name={p.name} image={p.image} />}
                   <b>{p.name}</b>
                   <span>{fmtMoney(p.price)}{p.sale_type === 'vazn' && ' / kg'}</span>
-                  <small>{p.prep_type === 'oldindan' ? `Qoldiq: ${fmtSold(p.stock, p.sale_type)}` : 'Buyurtmaga'}</small>
+                  <small>{p.prep_type === 'oldindan' ? fmtSold(p.stock, p.sale_type) : 'Buyurtmaga'}</small>
                   {p.expired > 0 && <small className="badge bad">muddati o'tgan: {fmtSold(p.expired, p.sale_type)}</small>}
                 </button>
               ))}
@@ -121,11 +159,6 @@ export function Pos({ user }: { user: User }) {
           </div>
           <aside className="cart">
             <div className="cart-half">
-              {lines.length > 0 && maxDiscount > 0 && (
-                <Field label={maxDiscount < 100 ? `Chegirma, so'm (${maxDiscount}% gacha)` : "Chegirma, so'm"}>
-                  <Num value={discount} onValue={setDiscount} placeholder="0" onFocus={() => pick('discount')} />
-                </Field>
-              )}
               <div className="cart-total"><span>Jami</span><b>{fmtMoney(total)}</b></div>
               <div className="keypad">
                 {KEYS.map((k) => (
@@ -142,12 +175,23 @@ export function Pos({ user }: { user: User }) {
               {lines.length > 0 && (
                 <div className="cart-links">
                   <button className="link" onClick={() => setMixed(true)}>Aralash to'lov (naqd + karta)</button>
-                  <button className="link" onClick={() => { setCart([]); setDiscount(''); pick(null) }}>Savatni tozalash</button>
+                  <button className="link" onClick={() => { setCart([]); setDiscount(''); setDiscountOpen(false); pick(null) }}>Savatni tozalash</button>
                 </div>
               )}
             </div>
             <div className="cart-half list">
-              <h2>Savat{lines.length > 0 && ` (${lines.length})`}</h2>
+              <div className="cart-head">
+                <h2>Savat{lines.length > 0 && ` (${lines.length})`}</h2>
+                <button className={`kind-toggle ${kind === 'yetkazish' ? 'on' : ''}`} aria-pressed={kind === 'yetkazish'}
+                  onClick={() => setKind(kind === 'yetkazish' ? 'zal' : 'yetkazish')}>Yetkazish</button>
+              </div>
+              {kind === 'yetkazish' && (
+                <div className="kind-fields">
+                  <Input type="tel" aria-label="Telefon" placeholder="Telefon" value={phone} onValue={setPhone} />
+                  <Input aria-label="Manzil" placeholder="Manzil" value={address} onValue={setAddress} />
+                  <Num aria-label="Yetkazish haqi" placeholder="Yetkazish haqi, so'm" value={fee} onValue={setFee} />
+                </div>
+              )}
               <div className="cart-lines">
                 {!lines.length && <p className="muted">Mahsulot tanlang</p>}
                 {lines.map(({ product, qty }) => (
@@ -178,6 +222,10 @@ export function Pos({ user }: { user: User }) {
       )}
       {mixed && <Mixed total={total} busy={busy} onClose={() => setMixed(false)} onPay={(card) => sell('aralash', undefined, card)} />}
       {addingDebt && <AddDebt onClose={() => setAddingDebt(false)} />}
+      {ordering && (
+        <OrderSave lines={lines.map((l) => ({ productId: l.product.id, qty: l.qty }))} total={subtotal} onClose={() => setOrdering(false)}
+          onSaved={() => { setOrdering(false); setCart([]); setDiscount(''); setDiscountOpen(false); setKind('zal'); setPhone(''); setAddress(''); setFee(''); pick(null); setTab('orders') }} />
+      )}
       {receipt !== null && <ReceiptModal id={receipt} onClose={() => setReceipt(null)} />}
     </section>
   )
@@ -191,7 +239,7 @@ function Mixed({ total, busy, onPay, onClose }: { total: number; busy: boolean; 
     <Modal title="Aralash to'lov" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); if (ok) onPay(card) }}>
         <p className="total">Jami: {fmtMoney(total)}</p>
-        <Field label="Naqd berilgan qismi (so'm)"><Num value={cash} onValue={setCash} autoFocus /></Field>
+        <Field label="Naqd berilgan qismi (so'm)"><Num value={cash} onValue={setCash} placeholder="Naqd" autoFocus /></Field>
         <p className="total">Kartadan: {fmtMoney(Math.max(0, card))}</p>
         <div className="actions">
           <button type="button" onClick={onClose}>Bekor</button>
@@ -254,7 +302,7 @@ function Receipts({ admin, onOpen }: { admin: boolean; onOpen: (id: number) => v
             <td>{s.id}</td><td>{s.created_at.slice(11, 16)}</td>
             <td>{s.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')}</td>
             <td>{fmtMoney(s.total)}</td>
-            <td>{s.payment}{s.customer && `: ${s.customer}`}</td>
+            <td>{s.payment}{s.customer && `: ${s.customer}`}{s.kind === 'yetkazish' && <small className="muted"> · yetkazish</small>}</td>
             <td>{s.user_name}</td>
             <td className="row-actions">
               <button onClick={() => onOpen(s.id)}>Chek</button>

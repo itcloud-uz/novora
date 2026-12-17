@@ -2,14 +2,20 @@ import { useState, type FormEvent } from 'react'
 import type { Debt, DebtPayment, ManualDebtInput, PayMethod, SmsEntry, SmsPreview, User } from '../../../shared/types'
 import { fmtMoney } from '../../../shared/units'
 import { api, exportCsv, Field, Input, isoDate, Modal, money, Num, Table, Tabs, useAction, useData, useUi } from '../ui'
+import { Loans } from './Loans'
 
 const fullName = (d: Debt) => `${d.first_name} ${d.last_name}`.trim()
 
 export function Debts({ user }: { user: User }) {
+  const [tab, setTab] = useState<'mijoz' | 'pul'>('mijoz')
+  const admin = user.role === 'admin'
   return (
     <section>
-      <header className="page"><h1>Qarzdorlik</h1></header>
-      <DebtList admin={user.role === 'admin'} />
+      <header className="page">
+        <h1>Qarzdorlik</h1>
+        {admin && <Tabs value={tab} onChange={setTab} tabs={[['mijoz', 'Mijozlar qarzi'], ['pul', 'Pul qarzi']]} />}
+      </header>
+      {tab === 'pul' ? <Loans /> : <DebtList admin={admin} />}
     </section>
   )
 }
@@ -74,7 +80,7 @@ export function DebtList({ admin }: { admin: boolean }) {
   )
 }
 
-function DebtModal({ debt, admin, onClose }: { debt: Debt; admin: boolean; onClose: () => void }) {
+export function DebtModal({ debt, admin, onClose }: { debt: Debt; admin: boolean; onClose: () => void }) {
   const [history] = useData<DebtPayment[]>([], 'debts.payments', debt.id)
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PayMethod>('naqd')

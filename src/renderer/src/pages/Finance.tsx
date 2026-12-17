@@ -1,100 +1,86 @@
 import { useState, type FormEvent } from 'react'
 import type {
-  CatalogItem, DebtInput, Expense, ExpenseCategory, Ingredient, Journal, Order, Payment, PayMethod, Sale, Writeoff
+  CatalogItem, DebtInput, Expense, ExpenseCategory, Order, Payment, PayMethod, Sale
 } from '../../../shared/types'
-import { fmtMoney, fmtQty, fmtSold, INPUT_UNITS, lineTotal, toBase, type InputUnit } from '../../../shared/units'
-import { api, exportCsv, Field, Input, isoDate, Modal, money, Num, num, RangeFilter, rangeOf, Table, Tabs, useAction, useData, useUi } from '../ui'
-import { DebtList } from './Debts'
+import { fmtMoney, fmtSold, lineTotal, toBase } from '../../../shared/units'
+import { api, exportCsv, Field, Input, isoDate, Modal, money, Num, num, rangeOf, useAction, useData, useUi } from '../ui'
+import { Debtors } from './Debtors'
 import { DebtForm } from './Payment'
+import { Deliver } from './OrderPay'
+import { Payroll } from './Payroll'
 import { ReceiptModal } from './Pos'
+import { Cashiers } from './Shift'
+import { Days, Panel, PeriodSelect, Row } from './Panel'
 
-type Tab = 'journal' | 'sales' | 'orders' | 'expenses' | 'writeoffs' | 'debts'
+type Tab = 'sales' | 'cashiers' | 'orders' | 'expenses' | 'debts' | 'payroll'
 
-export function Finance() {
-  const [tab, setTab] = useState<Tab>('journal')
+/** Moliya bo'limlari: nomi va chiziqli ikonkasi (SVG yo'li). */
+const SECTIONS: [Tab, string, string][] = [
+  ['sales', 'Sotuvlar', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
+  ['cashiers', 'Kassirlar', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
+  ['payroll', 'Ish haqi', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
+  ['orders', 'Zakazlar', 'M4 21h16M5 21v-8h14v8M5 16c2 2 3-2 5 0s3 2 4 0 3 2 5 0M12 13V9M12 6V4'],
+  ['expenses', 'Rasxodlar', 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.5M17.5 12h.5'],
+  ['debts', 'Qarzdorlik', 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 15c2.500.800 4 2.500 4 5']
+]
+
+const KIND = { zal: '', yetkazish: 'Yetkazish' }
+export function Finance({ startDebts }: { startDebts?: boolean }) {
+  const [tab, setTab] = useState<Tab>(startDebts ? 'debts' : 'sales')
   return (
     <section>
       <header className="page">
         <h1>Moliya</h1>
-        <Tabs value={tab} onChange={setTab} tabs={[['journal', 'Jurnal'], ['sales', 'Sotuvlar'], ['orders', 'Zakazlar'], ['expenses', 'Rasxodlar'],
-          ['writeoffs', 'Hisobdan chiqarish'], ['debts', 'Qarzdorlik']]} />
       </header>
-      {tab === 'journal' && <JournalTab />}
+      <div className="sections">
+        {SECTIONS.map(([id, label, icon]) => (
+          <button key={id} className={tab === id ? 'on' : ''} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
+            {label}
+          </button>
+        ))}
+      </div>
       {tab === 'sales' && <SalesTab />}
+      {tab === 'cashiers' && <Cashiers />}
+      {tab === 'payroll' && <Payroll />}
       {tab === 'orders' && <Orders admin />}
       {tab === 'expenses' && <Expenses />}
-      {tab === 'writeoffs' && <Writeoffs />}
-      {tab === 'debts' && <DebtList admin />}
+      {tab === 'debts' && <Debtors />}
     </section>
-  )
-}
-
-const SOURCE: Record<string, string> = { sotuv: 'Sotuv', qarz: "Qarz to'lovi", avans: 'Avans', xarid: 'Xomashyo xaridi', rasxod: 'Rasxod', qaytarish: 'Qaytarish' }
-
-function JournalTab() {
-  const [range, setRange] = useState(rangeOf('oy'))
-  const [group, setGroup] = useState<'day' | 'month'>('day')
-  const [j] = useData<Journal>({ entries: [], periods: [], income: 0, outcome: 0, balance: 0 }, 'journal.get', range.from, range.to, group)
-  return (
-    <>
-      <div className="toolbar">
-        <RangeFilter value={range} onChange={setRange} />
-        <button onClick={() => exportCsv(`jurnal-${range.from}-${range.to}`, ['Sana', 'Manba', 'Izoh', "To'lov", 'Kirim', 'Chiqim'],
-          j.entries.map((e) => [e.created_at, SOURCE[e.source] ?? e.source, e.note, e.method,
-            e.direction === 'kirim' ? e.amount : 0, e.direction === 'chiqim' ? e.amount : 0]))}>Excel'ga chiqarish</button>
-      </div>
-      <div className="stats">
-        <Stat label="Kirim" value={j.income} />
-        <Stat label="Chiqim" value={j.outcome} />
-        <Stat label="Farq" value={j.income - j.outcome} />
-        <Stat label="Kassadagi pul (jami)" value={j.balance} />
-      </div>
-      <div className="toolbar">
-        <Tabs value={group} onChange={setGroup} tabs={[['day', 'Kunlik'], ['month', 'Oylik']]} />
-      </div>
-      <Table head={[group === 'day' ? 'Kun' : 'Oy', 'Kirim', 'Chiqim', 'Farq']}>
-        {j.periods.map((p) => (
-          <tr key={p.period}><td>{p.period}</td><td className="pos">{fmtMoney(p.income)}</td><td className="neg">{fmtMoney(p.outcome)}</td><td>{fmtMoney(p.income - p.outcome)}</td></tr>
-        ))}
-      </Table>
-      <h3>Barcha yozuvlar</h3>
-      <Table head={['Sana va vaqt', 'Manba', 'Izoh', "To'lov", 'Summa']}>
-        {j.entries.map((e) => (
-          <tr key={e.id}>
-            <td>{e.created_at}</td><td>{SOURCE[e.source] ?? e.source}</td><td>{e.note}</td><td>{e.method}</td>
-            <td className={e.direction === 'kirim' ? 'pos' : 'neg'}>{e.direction === 'kirim' ? '+' : '−'}{fmtMoney(e.amount)}</td>
-          </tr>
-        ))}
-      </Table>
-    </>
   )
 }
 
 function SalesTab() {
   const [range, setRange] = useState(rangeOf('oy'))
-  const [sales] = useData<Sale[]>([], 'sales.range', range.from, range.to)
+  const [pay, setPay] = useState('hammasi')
+  const [all] = useData<Sale[]>([], 'sales.range', range.from, range.to)
   const [receipt, setReceipt] = useState<number | null>(null)
+  const sales = all.filter((s) => pay === 'hammasi' || s.payment === pay)
   const goods = (s: Sale) => s.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')
-  const valid = sales.filter((s) => !s.cancelled_at)
+  const sum = (list: Sale[]) => list.filter((s) => !s.cancelled_at).reduce((a, s) => a + s.total, 0)
+  const count = sales.filter((s) => !s.cancelled_at).length
   return (
     <>
-      <div className="toolbar">
-        <RangeFilter value={range} onChange={setRange} />
-        <button onClick={() => exportCsv(`sotuvlar-${range.from}-${range.to}`,
-          ['Chek', 'Sana', 'Mahsulotlar', 'Chegirma', 'Summa', "To'lov", 'Mijoz', 'Xodim', 'Holati'],
-          sales.map((s) => [s.id, s.created_at, goods(s), s.discount, s.total, s.payment, s.customer, s.user_name, s.cancelled_at ? 'bekor' : '']))}>
-          Excel'ga chiqarish
-        </button>
-        <span className="total">{valid.length} ta chek · {fmtMoney(valid.reduce((a, s) => a + s.total, 0))}</span>
-      </div>
-      <Table head={['№', 'Sana va vaqt', 'Mahsulotlar', 'Summa', "To'lov", 'Xodim', '']} empty="Sotuv yo'q">
-        {sales.map((s) => (
-          <tr key={s.id} className={s.cancelled_at ? 'cancelled' : ''}>
-            <td>{s.id}</td><td>{s.created_at.slice(0, 16)}</td><td>{goods(s)}</td><td>{fmtMoney(s.total)}</td>
-            <td>{s.payment}</td><td>{s.user_name}</td><td><button onClick={() => setReceipt(s.id)}>Chek</button></td>
-          </tr>
-        ))}
-      </Table>
+      <Panel title="Sotuvlar" empty={!sales.length && "Bu davrda sotuv yo'q."}
+        stats={[['Savdo', fmtMoney(sum(sales))], ['Cheklar', `${count} ta`], ["O'rtacha chek", fmtMoney(count ? sum(sales) / count : 0)]]}
+        tools={<>
+          <select aria-label="To'lov" value={pay} onChange={(e) => setPay(e.target.value)}>
+            <option value="hammasi">Barcha to'lov</option><option value="naqd">Naqd</option><option value="karta">Karta</option>
+            <option value="nasiya">Nasiya</option><option value="aralash">Aralash</option>
+          </select>
+          <PeriodSelect value={range} onChange={setRange} />
+          <button onClick={() => exportCsv(`sotuvlar-${range.from}-${range.to}`,
+            ['Chek', 'Sana', 'Mahsulotlar', 'Chegirma', 'Summa', "To'lov", 'Turi', 'Telefon', 'Manzil', 'Yetkazish haqi', 'Mijoz', 'Xodim', 'Holati'],
+            sales.map((s) => [s.id, s.created_at, goods(s), s.discount, s.total, s.payment, KIND[s.kind], s.phone, s.address, s.delivery_fee, s.customer, s.user_name, s.cancelled_at ? 'bekor' : '']))}>Excel</button>
+        </>}>
+        <Days rows={sales} date={(s) => s.created_at} total={(list) => fmtMoney(sum(list))} render={(s) => (
+          <Row key={s.id} icon="№" dim={!!s.cancelled_at}
+            title={<>Chek №{s.id} <span>— {goods(s)}</span></>}
+            sub={[s.created_at.slice(11, 16), s.payment, s.kind !== 'zal' && [KIND[s.kind], s.phone, s.address].filter(Boolean).join(', '), s.customer, s.user_name, s.cancelled_at && 'bekor qilingan'].filter(Boolean).join(' · ')}
+            actions={<button onClick={() => setReceipt(s.id)}>Chek</button>}
+            amount={<b>{fmtMoney(s.total)}</b>} note={s.discount > 0 && `chegirma: ${fmtMoney(s.discount)}`} />
+        )} />
+      </Panel>
       {receipt !== null && <ReceiptModal id={receipt} onClose={() => setReceipt(null)} />}
     </>
   )
@@ -110,39 +96,46 @@ const STATUS: Record<Order['status'], string> = { yangi: 'Yangi', tayyorlanmoqda
 
 export function Orders({ admin }: { admin: boolean }) {
   const [orders] = useData<Order[]>([], 'orders.list')
+  const [status, setStatus] = useState<'faol' | 'hammasi' | Order['status']>('hammasi')
   const [adding, setAdding] = useState(false)
   const [delivering, setDelivering] = useState<Order | null>(null)
   const [receipt, setReceipt] = useState<number | null>(null)
   const [photo, setPhoto] = useState<number | null>(null)
   const { act } = useAction()
   const { confirm } = useUi()
+  const isActive = (o: Order) => o.status === 'yangi' || o.status === 'tayyorlanmoqda'
+  const shown = orders.filter((o) => status === 'hammasi' || (status === 'faol' ? isActive(o) : o.status === status))
+  const active = orders.filter(isActive)
   return (
     <>
-      <div className="toolbar"><button className="primary" onClick={() => setAdding(true)}>+ Yangi zakaz</button></div>
-      <Table head={['№', 'Buyurtmachi', 'Telefon', 'Mahsulotlar', 'Summa', 'Avans', "Tayyor bo'lish", 'Qabul qildi', 'Holati', '']} empty="Zakaz yo'q">
-        {orders.map((o) => {
-          const active = o.status === 'yangi' || o.status === 'tayyorlanmoqda'
-          return (
-            <tr key={o.id} className={o.status === 'bekor' ? 'cancelled' : active && o.ready_date < isoDate() ? 'bad' : active && o.ready_date === isoDate() ? 'warn' : ''}>
-              <td>{o.id}</td><td>{o.customer_name}</td><td>{o.phone}</td>
-              <td>
-                {o.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')}
-                {o.note && <small className="block pre">{o.note}</small>}
-                {o.address && <small className="muted block">Manzil: {o.address}</small>}
-                {o.has_photo > 0 && <button className="link" onClick={() => setPhoto(o.id)}>Rasmni ko'rish</button>}
-              </td>
-              <td>{fmtMoney(o.total)}</td><td>{fmtMoney(o.advance)}</td><td>{o.ready_date} {o.ready_time}</td><td>{o.user_name ?? '—'}</td>
-              <td><span className="badge">{STATUS[o.status]}</span></td>
-              <td className="row-actions">
-                {o.status === 'yangi' && <button onClick={() => act(() => api('orders.start', o.id))}>Tayyorlashni boshlash</button>}
-                {active && <button className="primary" onClick={() => setDelivering(o)}>Topshirish</button>}
-                {active && admin && <button onClick={async () => (await confirm(`Zakaz №${o.id} bekor qilinsinmi? Avans qaytariladi.`))
-                  && act(() => api('orders.cancel', o.id), 'Zakaz bekor qilindi')}>Bekor qilish</button>}
-              </td>
-            </tr>
-          )
-        })}
-      </Table>
+      <Panel title="Zakazlar" empty={!shown.length && "Zakaz yo'q."}
+        stats={[['Faol zakazlar', `${active.length} ta`], ['Faol zakazlar summasi', fmtMoney(active.reduce((a, o) => a + o.total, 0))],
+          ['Olinishi kerak', fmtMoney(active.reduce((a, o) => a + o.total - o.advance, 0))]]}
+        tools={<>
+          <select aria-label="Holati" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+            <option value="hammasi">Barcha zakaz</option><option value="faol">Faol</option>
+            {Object.entries(STATUS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <button className="primary" onClick={() => setAdding(true)}>+ Yangi zakaz</button>
+        </>}>
+        <Days rows={shown} date={(o) => o.ready_date} render={(o) => (
+          <Row key={o.id} icon="№" dim={o.status === 'bekor'} tone={isActive(o) && o.ready_date < isoDate() ? 'chiqim' : 'info'}
+            title={<>№{o.id} {o.customer_name} <span>— {o.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')}</span></>}
+            sub={<>
+              {[o.ready_time, o.phone, o.user_name].filter(Boolean).join(' · ')} <span className="badge">{STATUS[o.status]}</span>
+              {o.has_photo > 0 && <button className="link" onClick={() => setPhoto(o.id)}>rasm</button>}
+              {o.note && <span className="block pre">{o.note}</span>}
+              {o.address && <span className="block">Manzil: {o.address}</span>}
+            </>}
+            actions={isActive(o) && <>
+              {o.status === 'yangi' && <button onClick={() => act(() => api('orders.start', o.id))}>Tayyorlashni boshlash</button>}
+              <button className="primary" onClick={() => setDelivering(o)}>Topshirish</button>
+              {admin && <button onClick={async () => (await confirm(`Zakaz №${o.id} bekor qilinsinmi? Avans qaytariladi.`))
+                && act(() => api('orders.cancel', o.id), 'Zakaz bekor qilindi')}>Bekor qilish</button>}
+            </>}
+            amount={<b>{fmtMoney(o.total)}</b>} note={`avans: ${fmtMoney(o.advance)}`} />
+        )} />
+      </Panel>
       {adding && <OrderForm onClose={() => setAdding(false)} />}
       {photo !== null && <Photo id={photo} onClose={() => setPhoto(null)} />}
       {delivering && <Deliver order={delivering} onClose={() => setDelivering(null)} onDone={(id) => { setDelivering(null); setReceipt(id) }} />}
@@ -253,157 +246,77 @@ function OrderForm({ onClose }: { onClose: () => void }) {
   )
 }
 
-function Deliver({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: (saleId: number) => void }) {
-  const [credit, setCredit] = useState(false)
-  const { act, busy } = useAction()
-  const due = order.total - order.advance
-  const deliver = async (payment: Payment, debt?: DebtInput) => {
-    let id = 0
-    if (await act(async () => { id = await api<number>('orders.deliver', order.id, payment, debt) }, 'Zakaz topshirildi')) onDone(id)
-  }
-  if (credit) {
-    return <DebtForm total={order.total} prepaid={order.advance} busy={busy} defaults={{ name: order.customer_name, phone: order.phone }}
-      goods={order.items.map((i) => `${i.name} — ${fmtSold(i.qty, i.sale_type)}`)} onClose={() => setCredit(false)} onSubmit={(d) => deliver('nasiya', d)} />
-  }
-  return (
-    <Modal title={`Zakaz №${order.id} ni topshirish`} onClose={onClose}>
-      <p>{order.customer_name} · {order.phone}</p>
-      <p>Summa: {fmtMoney(order.total)} · Avans: {fmtMoney(order.advance)}</p>
-      <p className="total">Olinishi kerak: {fmtMoney(due)}</p>
-      <p className="muted">Mahsulot qoldiqdan ayiriladi va savdoga yoziladi.</p>
-      <div className="pay">
-        <button className="primary big" disabled={busy} onClick={() => deliver('naqd')}>Naqd</button>
-        <button className="primary big" disabled={busy} onClick={() => deliver('karta')}>Karta</button>
-        <button className="big" disabled={busy || due <= 0} onClick={() => setCredit(true)}>Nasiya</button>
-      </div>
-    </Modal>
-  )
-}
-
 // ---------- Rasxodlar ----------
 
 const CATEGORY: Record<ExpenseCategory, string> = { oylik: 'Xodimlar oyligi', ijara: 'Ijara', kommunal: 'Kommunal', boshqa: 'Boshqa xarajat' }
 
 function Expenses() {
   const [range, setRange] = useState(rangeOf('oy'))
-  const [rows] = useData<Expense[]>([], 'expenses.list', range.from, range.to)
+  const [filter, setFilter] = useState<'hammasi' | ExpenseCategory>('hammasi')
+  const [all] = useData<Expense[]>([], 'expenses.list', range.from, range.to)
+  const [adding, setAdding] = useState(false)
+  const { act } = useAction()
+  const { confirm } = useUi()
+  const rows = all.filter((r) => filter === 'hammasi' || r.category === filter)
+  const valid = rows.filter((r) => !r.cancelled_at)
+  const sum = (list: Expense[]) => list.filter((r) => !r.cancelled_at).reduce((s, r) => s + r.amount, 0)
+  return (
+    <>
+      <Panel title="Rasxodlar" empty={!rows.length && "Bu davrda rasxod yo'q."}
+        stats={[['Jami rasxod', fmtMoney(sum(rows)), 'neg'], ['Yozuvlar', `${valid.length} ta`], ['Eng katta', fmtMoney(Math.max(0, ...valid.map((r) => r.amount)))]]}
+        tools={<>
+          <select aria-label="Turi" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+            <option value="hammasi">Barcha tur</option>
+            {Object.entries(CATEGORY).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <PeriodSelect value={range} onChange={setRange} />
+          <button onClick={() => exportCsv(`rasxodlar-${range.from}-${range.to}`, ['Sana', 'Turi', 'Summa', "To'lov", 'Izoh', 'Kim', 'Holati'],
+            rows.map((r) => [r.expense_date, CATEGORY[r.category], r.amount, r.method, r.note, r.user_name, r.cancelled_at ? 'bekor' : '']))}>Excel</button>
+          <button className="primary" onClick={() => setAdding(true)}>+ Rasxod</button>
+        </>}>
+        <Days rows={rows} date={(r) => r.expense_date} total={(list) => <em className="neg">−{fmtMoney(sum(list))}</em>} render={(r) => (
+          <Row key={r.id} icon="↑" tone="chiqim" dim={!!r.cancelled_at}
+            title={<>{CATEGORY[r.category]}{r.note && <span> — {r.note}</span>}</>}
+            sub={[r.method, r.user_name, r.cancelled_at && 'bekor qilingan'].filter(Boolean).join(' · ')}
+            actions={!r.cancelled_at && <button onClick={async () => (await confirm(`${CATEGORY[r.category]}: ${fmtMoney(r.amount)} bekor qilinsinmi?`))
+              && act(() => api('expenses.cancel', r.id), 'Bekor qilindi')}>Bekor qilish</button>}
+            amount={<b className="neg">−{fmtMoney(r.amount)}</b>} />
+        )} />
+      </Panel>
+      {adding && <ExpenseForm onClose={() => setAdding(false)} />}
+    </>
+  )
+}
+
+function ExpenseForm({ onClose }: { onClose: () => void }) {
   const [category, setCategory] = useState<ExpenseCategory>('oylik')
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PayMethod>('naqd')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(isoDate())
   const { act, busy } = useAction()
-  const { confirm } = useUi()
   const save = async (e: FormEvent) => {
     e.preventDefault()
-    const ok = await act(() => api('expenses.add', { category, amount: money(amount), method, note, expense_date: date }), 'Rasxod saqlandi')
-    if (ok) { setAmount(''); setNote('') }
+    if (await act(() => api('expenses.add', { category, amount: money(amount), method, note, expense_date: date }), 'Rasxod saqlandi')) onClose()
   }
   return (
-    <>
-      <form className="inline-form" onSubmit={save}>
-        <Field label="Turi">
-          <select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
-            {Object.entries(CATEGORY).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </Field>
-        <Field label="Summa (so'm)"><Num value={amount} onValue={setAmount} required /></Field>
-        <Field label="To'lov">
-          <select value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}><option value="naqd">Naqd</option><option value="karta">Karta</option></select>
-        </Field>
-        <Field label="Sana"><input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} required /></Field>
+    <Modal title="Yangi rasxod" onClose={onClose}>
+      <form onSubmit={save}>
+        <div className="grid2">
+          <Field label="Turi">
+            <select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
+              {Object.entries(CATEGORY).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </Field>
+          <Field label="Summa (so'm)"><Num value={amount} onValue={setAmount} required autoFocus /></Field>
+          <Field label="To'lov">
+            <select value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}><option value="naqd">Naqd</option><option value="karta">Karta</option></select>
+          </Field>
+          <Field label="Sana"><input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} required /></Field>
+        </div>
         <Field label="Izoh"><Input value={note} onValue={setNote} /></Field>
-        <button className="primary" disabled={busy}>Qo'shish</button>
+        <div className="actions"><button type="button" onClick={onClose}>Bekor</button><button className="primary" disabled={busy}>Qo'shish</button></div>
       </form>
-      <div className="toolbar">
-        <RangeFilter value={range} onChange={setRange} />
-        <span className="total">Jami: {fmtMoney(rows.filter((r) => !r.cancelled_at).reduce((s, r) => s + r.amount, 0))}</span>
-      </div>
-      <Table head={['Sana', 'Turi', 'Summa', "To'lov", 'Izoh', 'Kim', '']}>
-        {rows.map((r) => (
-          <tr key={r.id} className={r.cancelled_at ? 'cancelled' : ''}>
-            <td>{r.expense_date}</td><td>{CATEGORY[r.category]}</td><td>{fmtMoney(r.amount)}</td><td>{r.method}</td><td>{r.note}</td><td>{r.user_name}</td>
-            <td>{r.cancelled_at ? <span className="badge">bekor qilingan</span>
-              : <button onClick={async () => (await confirm(`${CATEGORY[r.category]}: ${fmtMoney(r.amount)} bekor qilinsinmi?`))
-                && act(() => api('expenses.cancel', r.id), 'Bekor qilindi')}>Bekor qilish</button>}</td>
-          </tr>
-        ))}
-      </Table>
-    </>
-  )
-}
-
-// ---------- Hisobdan chiqarish ----------
-
-const REASON: Record<string, string> = { ortiqcha: 'Ortiqcha ishlatilgan', yaroqsiz: "Yaroqsiz bo'lgan", sotilmadi: 'Sotilmay qolgan' }
-
-function Writeoffs() {
-  const [range, setRange] = useState(rangeOf('oy'))
-  const [rows] = useData<Writeoff[]>([], 'writeoffs.list', range.from, range.to)
-  const [ingredients] = useData<Ingredient[]>([], 'stock.list')
-  const [catalog] = useData<CatalogItem[]>([], 'pos.catalog')
-  const [kind, setKind] = useState<'xomashyo' | 'tayyor'>('xomashyo')
-  const [id, setId] = useState(0)
-  const [qty, setQty] = useState('')
-  const [unit, setUnit] = useState<InputUnit>('kg')
-  const [reason, setReason] = useState('yaroqsiz')
-  const { act, busy } = useAction()
-  const { confirm } = useUi()
-
-  const options = kind === 'xomashyo'
-    ? ingredients.filter((i) => i.qty > 0).map((i) => ({ id: i.id, label: `${i.name} (bor ${fmtQty(i.qty, i.unit)})`, units: INPUT_UNITS[i.unit], name: i.name }))
-    : catalog.filter((p) => p.stock > 0).map((p) => ({
-      id: p.id, label: `${p.name} (bor ${fmtSold(p.stock, p.sale_type)})`,
-      units: INPUT_UNITS[p.sale_type === 'vazn' ? 'g' : 'dona'], name: p.name
-    }))
-  const selected = options.find((o) => o.id === id) ?? options[0]
-  const current = selected?.units.includes(unit) ? unit : selected?.units[0] ?? 'kg'
-
-  const save = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!(await confirm(`${selected!.name}: ${qty} ${current} hisobdan chiqarilsinmi?`))) return
-    if (await act(() => api('writeoffs.add', { kind, id: selected!.id, qty: toBase(num(qty), current), reason }), 'Hisobdan chiqarildi')) setQty('')
-  }
-  return (
-    <>
-      <form className="inline-form" onSubmit={save}>
-        <Field label="Nima">
-          <select value={kind} onChange={(e) => { setKind(e.target.value as 'xomashyo' | 'tayyor'); setId(0) }}>
-            <option value="xomashyo">Xomashyo</option><option value="tayyor">Tayyor mahsulot</option>
-          </select>
-        </Field>
-        <Field label="Nomi">
-          <select value={selected?.id ?? ''} onChange={(e) => setId(Number(e.target.value))}>
-            {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
-        </Field>
-        <Field label="Miqdor"><Num value={qty} onValue={setQty} required /></Field>
-        <Field label="Birlik">
-          <select value={current} onChange={(e) => setUnit(e.target.value as InputUnit)}>{selected?.units.map((u) => <option key={u}>{u}</option>)}</select>
-        </Field>
-        <Field label="Sababi">
-          <select value={reason} onChange={(e) => setReason(e.target.value)}>
-            {Object.entries(REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </Field>
-        <button className="primary" disabled={busy || !selected}>Hisobdan chiqarish</button>
-      </form>
-      <div className="toolbar">
-        <RangeFilter value={range} onChange={setRange} />
-        <span className="total">Jami zarar: {fmtMoney(rows.reduce((s, r) => s + (r.cancelled_at ? 0 : r.value), 0))}</span>
-      </div>
-      <Table head={['Sana va vaqt', 'Turi', 'Nomi', 'Miqdor', 'Qiymati', 'Sababi', 'Kim', '']}>
-        {rows.map((w) => (
-          <tr key={w.id} className={w.cancelled_at ? 'cancelled' : ''}>
-            <td>{w.created_at}</td><td>{w.kind === 'tayyor' ? 'Tayyor mahsulot' : 'Xomashyo'}</td><td>{w.name}</td>
-            <td>{fmtQty(w.qty, w.unit)}</td><td>{fmtMoney(w.value)}</td><td>{REASON[w.reason]}</td><td>{w.user_name}</td>
-            <td>{w.cancelled_at ? <span className="badge">bekor qilingan</span> : (
-              <button onClick={async () => (await confirm(`${w.name}: ${fmtQty(w.qty, w.unit)} hisobdan chiqarish bekor qilinsinmi? Qoldiqqa qaytadi.`))
-                && act(() => api('writeoffs.cancel', w.id), 'Bekor qilindi')}>Bekor qilish</button>
-            )}</td>
-          </tr>
-        ))}
-      </Table>
-    </>
+    </Modal>
   )
 }

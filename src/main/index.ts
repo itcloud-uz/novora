@@ -91,7 +91,7 @@ function start(): void {
     printReceipt: (saleId) => print(html(saleId)),
     testPrint: () => print(receiptHtml({
       id: 0, total: 15000, paid: 15000, discount: 0, card_amount: 0, payment: 'naqd', created_at: now(), cancelled_at: null,
-      user_name: 'Sinov', customer: null, due_date: null,
+      user_name: 'Sinov', customer: null, due_date: null, kind: 'zal', phone: '', address: '', delivery_fee: 0,
       items: [{ product_id: 0, name: 'Sinov cheki', sale_type: 'dona', qty: 1, price: 15000, total: 15000 }]
     }, getSettings(db))),
     printers: async () => (await win.webContents.getPrintersAsync()).map((p) => p.name),

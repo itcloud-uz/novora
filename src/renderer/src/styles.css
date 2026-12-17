@@ -83,7 +83,7 @@ td.row-actions > * { margin: 2px 6px 2px 0 }
 .modal header { display: flex; justify-content: space-between; align-items: center }
 .modal .table { max-height: 55vh }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0 }
-.field > span { font-size: 12px; color: var(--muted) }
+.field > span:not(.name-input) { font-size: 12px; color: var(--muted) }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
 .actions { display: flex; justify-content: flex-end; gap: 8px }
 .total { font-size: 16px; font-weight: 600 }
@@ -121,6 +121,11 @@ td.row-actions > * { margin: 2px 6px 2px 0 }
 .kbar .logo { font-size: 18px; letter-spacing: 2px; margin-right: 4px }
 .kbar button:not(.primary) { color: var(--text) }
 .kuser { margin-left: auto; opacity: .9 }
+.kdiscount { display: flex; align-items: center; gap: 8px; margin-left: 24px }
+.kbar .kdiscount button:not(.primary) { color: #f4ece6; background: #ffffff14; border-color: #ffffff33; border-radius: 999px; padding: 6px 18px; font-weight: 600 }
+.kbar .kdiscount button:not(.primary):hover:not(:disabled) { background: #ffffff29 }
+.kbar .kdiscount button.on:not(.primary) { color: #2b211c; background: #f4ece6 }
+.kdiscount input { width: 120px; border-radius: 999px; padding: 6px 14px; color: var(--text) }
 .kiosk main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 20px }
 .kassa { flex: 1; min-height: 0; display: flex; flex-direction: column }
 .pos-tools { display: flex; align-items: center; justify-content: flex-end; gap: 12px }
@@ -143,16 +148,18 @@ td.row-actions > * { margin: 2px 6px 2px 0 }
 .keypad button { border: 0; border-radius: 0; padding: 0; font-size: 20px; font-weight: 700 }
 .keypad button:active { background: var(--line) }
 /* Klaviatura ustunning chetidan chetigacha (yon paddinglar 14px) */
-.kassa .keypad { margin: -8px -14px 0; border-width: 1px 0; border-radius: 0 }
+.kassa .keypad { margin: -6px -14px 0; border-width: 1px 0; border-radius: 0 }
+/* Jami tepaga taqaladi: ustida va ostida teng joy */
+.kassa .cart-half > .cart-total:first-child { margin-top: -10px }
 /* Past ekran: to'lov tugmalari ko'rinib tursin */
 @media (max-height: 720px) {
   .kassa .cart-half:first-child { gap: 5px; padding: 6px 14px }
   .kassa .cart-total { font-size: 22px }
-  .kassa .cart .keypad { --key: 31px; margin-top: -4px }
+  .kassa .cart .keypad { --key: 40px; margin-top: -2px }
+  .kassa .cart-half > .cart-total:first-child { margin-top: -3px }
   .kassa .cart .keypad button { font-size: 17px }
   .kassa .cart-half.list { min-height: 150px }
   .kassa .cart .pay button { height: 34px }
-  .kassa .cart .field input { padding-top: 3px; padding-bottom: 3px }
 }
 .kassa .cart-lines { flex: 1; max-height: none; min-height: 60px }
 .kassa .cart-total { font-size: 30px }
@@ -182,3 +189,154 @@ td.row-actions > * { margin: 2px 6px 2px 0 }
   .recipe-row { grid-template-columns: 1fr 90px 70px auto }
   .recipe-row > span:nth-child(4) { display: none }
 }
+
+/* Plastik karta ko'rinishidagi hisoblar (Kirim-chiqim) */
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-bottom: 16px }
+.pcards.main { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)) }
+.pcard { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; min-height: 186px; padding: 16px 18px;
+  border-radius: 18px; color: #fff; box-shadow: 0 10px 24px rgb(0 0 0 / .2); background: linear-gradient(135deg, #3a3f55, #171a29) }
+.pcard::after { content: ''; position: absolute; right: -60px; top: -70px; width: 210px; height: 210px; border-radius: 50%;
+  background: rgb(255 255 255 / .09); pointer-events: none }
+.pcard.cash { background: linear-gradient(135deg, #34906a, #11402b) }
+.pcard.bank { background: linear-gradient(135deg, #3a70cf, #142a5c) }
+.pcard.debt { background: linear-gradient(135deg, #e04343, #7c1010) }
+.pcard-top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600 }
+.pcard-top small { font-size: 11px; letter-spacing: 2px; opacity: .8 }
+.pcard-chip { display: flex; align-items: center; gap: 8px }
+.pcard-chip i { width: 38px; height: 28px; border-radius: 6px; background:
+  linear-gradient(rgb(0 0 0 / .25), rgb(0 0 0 / .25)) center / 100% 1px no-repeat,
+  linear-gradient(rgb(0 0 0 / .25), rgb(0 0 0 / .25)) center / 1px 100% no-repeat,
+  linear-gradient(135deg, #f6e2a3, #b38a2a) }
+.pcard-chip s { text-decoration: none; font-weight: 700; letter-spacing: -2px; opacity: .7 }
+.pcard-sum { font-size: 25px; letter-spacing: .5px; font-variant-numeric: tabular-nums }
+.pcard-lines { display: flex; flex-direction: column; gap: 2px; font-size: 12px }
+.pcard-lines span { display: flex; justify-content: space-between; gap: 8px; opacity: .9 }
+.pcard-lines em { font-style: normal; font-variant-numeric: tabular-nums }
+.pcard-number { letter-spacing: 3px; font-size: 14px }
+.pcard-holder { margin-top: auto; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; opacity: .85 }
+
+.money-btn { color: #fff; border-color: transparent; font-weight: 600 }
+.money-btn.in { background: #1f7a4d }
+.money-btn.out { background: #b3261e }
+
+/* Kirim-chiqim tarixi */
+.history { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden }
+.history-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px }
+.history-head h3 { margin: 0 auto 0 0 }
+.history-head select, .history-head input { width: auto }
+.history-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; padding: 0 16px 12px }
+.history-totals > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; border-radius: 10px; background: rgb(127 127 127 / .09) }
+.history-totals small { font-size: 12px; opacity: .65 }
+.history-totals b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.history-empty { padding: 0 16px }
+.owe-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; padding: 0 16px 12px }
+.owe-col { border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
+.owe-col h4 { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 10px 14px; color: #b3261e; background: rgb(179 38 30 / .08) }
+.owe-col > p { margin: 0; padding: 12px 14px }
+.owe-col .op { padding: 10px 14px }
+.owe-col:not(.hist) .op-sum { display: none }
+.owe-col h4.paid { color: #1f7a4d; background: rgb(31 122 77 / .1) }
+.history-cols { grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); align-items: start; padding: 0 }
+.history-cols .owe-col { background: var(--surface) }
+.owe-col > .owe-sum { font-size: 12px; padding: 8px 14px }
+.owe-col.hist .op { flex-wrap: wrap }
+.owe-col.hist .op-sum { min-width: 100px }
+.history-day { display: flex; justify-content: space-between; gap: 12px; padding: 7px 16px; font-size: 12px;
+  background: rgb(127 127 127 / .09); border-top: 1px solid var(--line) }
+.history-day em { font-style: normal; margin-left: 14px }
+.op { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line) }
+.op.cancelled { opacity: .55 }
+.op.cancelled .op-sum > b { text-decoration: line-through }
+.op-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-style: normal; font-weight: 700 }
+.op-icon.kirim { background: rgb(31 122 77 / .14); color: #1f7a4d }
+.op-icon.chiqim { background: rgb(179 38 30 / .12); color: #b3261e }
+.op-icon.info { background: rgb(58 112 207 / .14); color: #2f5fb3 }
+.op-text b .badge { margin-left: 8px; font-weight: 400 }
+.op-text b .link { font-weight: 600; font-size: inherit }
+.op-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px }
+.op-text b span { font-weight: 400 }
+.op-text small, .op-sum small { opacity: .65; font-size: 12px }
+.op-text small .link { margin-left: 8px; font-size: 12px }
+.op-actions { display: flex; gap: 6px }
+.op-sum { flex: none; min-width: 150px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums }
+@media (max-width: 640px) {
+  .op { flex-wrap: wrap }
+  .op-actions { order: 4; width: 100%; padding-left: 46px }
+}
+
+/* Moliya bo'limlari: ikonkali katta tugmalar */
+.sections { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px }
+.sections button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 12px }
+.sections button.on { color: #2f5fb3; border-color: #2f5fb3; background: rgb(58 112 207 / .12) }
+.sections svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+@media (max-width: 800px) { .sections { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+
+/* Ta'minotchi mahsulotlari */
+.badge.tag { margin: 0 4px 4px 0; display: inline-block }
+
+.name-input { display: flex; gap: 8px; align-items: center }
+.name-input input { flex: 1; min-width: 0 }
+
+/* Qarzdor kartochkasi (Moliya → Qarzdorlik) */
+.debtor { margin-bottom: 14px }
+.debtor > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px }
+.debtor h3, .debtor p { margin: 0 }
+.debtor h3 { margin-right: auto }
+.debtor button + button { margin-left: -16px }
+@media (max-width: 640px) {
+  .goods-row { grid-template-columns: 1fr 1fr }
+}
+
+/* Mahsulot rasmi: kartochka o'lchami o'zgarmaydi, rasm chapda kichik kvadrat */
+header.page > button.on { border-color: var(--accent); background: #f6ece6 }
+.pic-field { display: flex; align-items: center; gap: 10px }
+.pic-field img, .pic-field .emo { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 30px; font-style: normal }
+.pic-field label { cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 7px 12px }
+.pic-field label:hover { border-color: var(--accent) }
+
+/* Rasmli kartochka: rasm asosiy, nom va narx pastda, qoldiq yuqori burchakda */
+.kassa .tile.pic { position: relative; overflow: hidden; padding: 0; min-height: 124px; justify-content: flex-end; gap: 1px; color: #fff; border-color: transparent }
+.tile.pic > img, .tile.pic > .emo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; z-index: 0 }
+.tile.pic > .emo { display: flex; align-items: center; justify-content: center; font-size: 46px; font-style: normal; padding-bottom: 22px }
+.tile.pic::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to top, rgba(20, 10, 4, .78) 0%, rgba(20, 10, 4, .42) 30%, transparent 56%) }
+.tile.pic > b, .tile.pic > span { position: relative; z-index: 2; padding: 0 10px; text-shadow: 0 1px 3px rgba(0, 0, 0, .6) }
+.tile.pic > b { font-size: 15px; line-height: 1.2 }
+.tile.pic > span { font-size: 14px; padding-bottom: 9px; opacity: .95 }
+.tile.pic > small { position: absolute; z-index: 2; top: 0; right: 0; padding: 4px 10px; border-radius: 0 0 0 12px; background: rgba(255, 255, 255, .92); color: #3a2a20; font-size: 11px; font-weight: 600 }
+.tile.pic > small.badge.bad { right: auto; left: 0; border-radius: 0 0 12px 0; background: var(--bad-bg); color: var(--bad) }
+.tile.pic.empty { opacity: 1 }
+.tile.pic.empty > img, .tile.pic.empty > .emo { filter: grayscale(1) opacity(.6) }
+.tile.pic.empty > small { background: rgba(255, 255, 255, .75); color: #8a7f76 }
+.tile.pic:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--accent) }
+
+/* Sotuv turi: savat sarlavhasida kichik tanlov */
+.cart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.cart-head h2 { margin: 0 }
+.kind-toggle { padding: 4px 12px; font-size: 13px; border-radius: 999px }
+.kind-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+.kind-fields { display: flex; flex-wrap: wrap; gap: 6px }
+.kind-fields input { flex: 1 1 120px; min-width: 0; padding: 6px 10px; font-size: 14px }
+
+/* Kassadagi Buyurtmalar bo'limi */
+.orders-board { flex: 1; min-height: 0; overflow: auto; padding: 2px }
+.order-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px }
+.order-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; cursor: pointer }
+.order-card:hover, .order-card:focus-visible { border-color: var(--accent) }
+.order-top { display: flex; justify-content: space-between; gap: 8px; align-items: center }
+.order-card ul { margin: 0; padding-left: 18px; font-size: 14px }
+.order-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; font-size: 18px }
+.order-foot button { padding: 4px 10px; font-size: 13px }
+.order-items { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; padding: 8px 0; border-block: 1px solid var(--line) }
+.order-items > div { display: flex; justify-content: space-between; gap: 12px }
+
+/* Kassa tablari: ixcham */
+.pos-tools .tabs { gap: 0; padding: 2px; border-radius: 9px }
+.pos-tools .tabs button { padding: 4px 9px; font-size: 14px; border-radius: 7px }
+.pos-tools .tabs { align-self: stretch; align-items: stretch; flex-wrap: nowrap }
+.pos-tools .tabs button { display: flex; align-items: center; padding: 0 12px }
+
+.order-state { display: flex; align-items: center; gap: 6px }
+.order-cancel { border: 1px solid var(--line); background: none; padding: 2px 10px; font-size: 12px; color: var(--muted); opacity: .6; border-radius: 99px }
+.order-cancel:hover:not(:disabled) { opacity: 1; color: var(--bad); background: var(--bad-bg); border-color: var(--bad) }
+/* Tablar qaysi bo'limda bo'lmasin bir xil o'lchamda tursin (qidiruv maydoni balandligi) */
+.pos-tools { min-height: 47px }

@@ -1,7 +1,7 @@
 import { all, check, get, isAmount, isCount, isDate, now, run, today, tx, type DB } from '../db'
 import { recipeNeeds, takeFromBatches } from './products'
 import { consume, restore, shortages } from './stock'
-import type { CartLine, DebtInput, Payment, Sale, SaleInput, SaleItem, SaleType } from '../../shared/types'
+import type { CartLine, DebtInput, Payment, Sale, SaleInput, SaleItem, SaleKind, SaleType } from '../../shared/types'
 import { fmtSold, lineTotal } from '../../shared/units'
 
 interface Line { productId: number; name: string; sale_type: SaleType; prep_type: string; qty: number; price: number; total: number }
@@ -34,11 +34,22 @@ function checkDebtInput(d: DebtInput | undefined, due: number): asserts d is Deb
 
 /** Sotuvni yozadi (tranzaksiya ichida chaqiriladi). order: zakaz avansi oldin olingan. */
 export function recordSale(db: DB, lines: Line[], payment: Payment, userId: number, debt?: DebtInput,
-  order?: { id: number; advance: number }, extra: { discount?: number; card?: number } = {}): number {
+  order?: { id: number; advance: number }, extra: { discount?: number; card?: number; kind?: SaleKind; phone?: string; address?: string; fee?: number } = {}): number {
   const subtotal = lines.reduce((s, l) => s + l.total, 0)
   const discount = extra.discount ?? 0
   check(isAmount(discount) && discount < subtotal, "Chegirma summadan kam bo'lsin")
-  const total = subtotal - discount
+  const kind: SaleKind = extra.kind ?? 'zal'
+  check(kind === 'zal' || kind === 'yetkazish', "Sotuv turi noto'g'ri")
+  const phone = kind === 'yetkazish' ? (extra.phone ?? '').trim() : ''
+  const address = kind === 'yetkazish' ? (extra.address ?? '').trim() : ''
+  const fee = kind === 'yetkazish' ? extra.fee ?? 0 : 0
+  check(isAmount(fee), "Yetkazish haqi noto'g'ri")
+  if (kind === 'yetkazish') {
+    check(phone.replace(/\D/g, '').length >= 7, 'Yetkazish uchun telefon raqamini kiriting')
+    check(address, 'Yetkazish manzilini kiriting')
+  }
+  // Yetkazish haqi jami summaga qo'shiladi
+  const total = subtotal - discount + fee
   const prepaid = order?.advance ?? 0
   const due = total - prepaid
   check(due >= 0, 'Avans summadan katta')
@@ -62,8 +73,10 @@ export function recordSale(db: DB, lines: Line[], payment: Payment, userId: numb
   const paidNow = payment === 'nasiya' ? debt!.advance : due
   // Aralash to'lov bazada 'naqd' + card_amount sifatida saqlanadi
   const card = payment === 'aralash' ? extra.card! : payment === 'karta' ? paidNow : 0
-  const saleId = run(db, 'INSERT INTO sales (total, paid, payment, order_id, user_id, created_at, discount, card_amount) VALUES (?,?,?,?,?,?,?,?)',
-    total, prepaid + paidNow, payment === 'aralash' ? 'naqd' : payment, order?.id ?? null, userId, time, discount, card)
+  const saleId = run(db, `INSERT INTO sales (total, paid, payment, order_id, user_id, created_at, discount, card_amount, kind, contact_phone, address, delivery_fee, staff_percent, staff_item)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?, COALESCE((SELECT percent FROM users WHERE id = ? AND pay_type = 'foiz'), 0),
+      COALESCE((SELECT item_rate FROM users WHERE id = ? AND pay_type = 'dona'), 0))`,
+    total, prepaid + paidNow, payment === 'aralash' ? 'naqd' : payment, order?.id ?? null, userId, time, discount, card, kind, phone, address, fee, userId, userId)
   let costTotal = 0
   for (const l of lines) {
     const itemId = run(db, 'INSERT INTO sale_items (sale_id, product_id, name, sale_type, qty, price, total, cost) VALUES (?,?,?,?,?,?,?,0)',
@@ -109,7 +122,7 @@ export function createSale(db: DB, input: SaleInput, userId: number, maxDiscount
   return getSale(db, id)
 }
 
-const SALE = `SELECT s.id, s.total, s.paid, s.discount, s.card_amount,
+const SALE = `SELECT s.id, s.total, s.paid, s.discount, s.card_amount, s.kind, s.contact_phone AS phone, s.address, s.delivery_fee,
   CASE WHEN s.payment = 'naqd' AND s.card_amount > 0 THEN 'aralash' ELSE s.payment END AS payment, s.created_at, s.cancelled_at, u.full_name AS user_name,
   d.first_name || ' ' || d.last_name AS customer, d.due_date
   FROM sales s LEFT JOIN users u ON u.id = s.user_id LEFT JOIN debts d ON d.sale_id = s.id`

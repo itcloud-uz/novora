@@ -76,6 +76,32 @@ CREATE TABLE IF NOT EXISTS shifts (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, opened_at TEXT NOT NULL, opening_cash INTEGER NOT NULL,
   first_entry INTEGER NOT NULL, closed_at TEXT, closed_by INTEGER, last_entry INTEGER, counted INTEGER, expected INTEGER,
   note TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS suppliers (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+  archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS supplier_payments (
+  id INTEGER PRIMARY KEY, supplier_id INTEGER NOT NULL REFERENCES suppliers(id), amount INTEGER NOT NULL,
+  method TEXT NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL, cancelled_at TEXT);
+CREATE TABLE IF NOT EXISTS loans (
+  id INTEGER PRIMARY KEY, direction TEXT NOT NULL CHECK (direction IN ('berdik','oldik')), name TEXT NOT NULL,
+  phone TEXT NOT NULL, amount INTEGER NOT NULL, method TEXT NOT NULL, note TEXT NOT NULL, due_date TEXT NOT NULL,
+  user_id INTEGER NOT NULL, created_at TEXT NOT NULL, cancelled_at TEXT);
+CREATE TABLE IF NOT EXISTS loan_payments (
+  id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id), amount INTEGER NOT NULL,
+  method TEXT NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL, cancelled_at TEXT);
+CREATE TABLE IF NOT EXISTS cash_log (
+  id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL, action TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL,
+  user_id INTEGER NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS debtors (
+  id INTEGER PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL,
+  address TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS debtor_ops (
+  id INTEGER PRIMARY KEY, debtor_id INTEGER NOT NULL REFERENCES debtors(id),
+  kind TEXT NOT NULL CHECK (kind IN ('berdik','oldik','tolov_kirim','tolov_chiqim')), amount INTEGER NOT NULL,
+  method TEXT NOT NULL, note TEXT NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL, cancelled_at TEXT);
+CREATE TABLE IF NOT EXISTS debtor_items (
+  id INTEGER PRIMARY KEY, op_id INTEGER NOT NULL REFERENCES debtor_ops(id), ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
+  qty INTEGER NOT NULL, unit TEXT NOT NULL, price INTEGER NOT NULL, total INTEGER NOT NULL, cost INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS attendance (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, came_at TEXT NOT NULL, left_at TEXT);
 `
@@ -94,13 +120,40 @@ export function openDb(path: string): DB {
   addColumn(db, 'users', 'salary', 'INTEGER NOT NULL DEFAULT 0')
   addColumn(db, 'users', 'recovery_hash', "TEXT NOT NULL DEFAULT ''")
   addColumn(db, 'users', 'pin_hash', "TEXT NOT NULL DEFAULT ''")
+  // Ish haqi turi: 'oylik', 'soat' (soatbay) yoki 'foiz' (savdodan). Stavka yozuvning o'ziga ham yoziladi, keyin o'zgarsa tarix siljimaydi
+  addColumn(db, 'users', 'pay_type', "TEXT NOT NULL DEFAULT 'oylik'")
+  addColumn(db, 'users', 'hour_rate', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn(db, 'users', 'percent', 'REAL NOT NULL DEFAULT 0')
+  addColumn(db, 'attendance', 'rate', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn(db, 'sales', 'staff_percent', 'REAL NOT NULL DEFAULT 0')
+  // Donabay: sotilgan har bir narsaga bir xil summa
+  addColumn(db, 'users', 'item_rate', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn(db, 'sales', 'staff_item', 'INTEGER NOT NULL DEFAULT 0')
   addColumn(db, 'purchases', 'cancelled_at', 'TEXT')
   addColumn(db, 'cash_entries', 'purchase_id', 'INTEGER')
+  addColumn(db, 'cash_entries', 'cancelled_at', 'TEXT')
+  addColumn(db, 'purchases', 'supplier_id', 'INTEGER')
+  addColumn(db, 'suppliers', 'last_name', "TEXT NOT NULL DEFAULT ''")
+  addColumn(db, 'suppliers', 'address', "TEXT NOT NULL DEFAULT ''")
+  addColumn(db, 'suppliers', 'products', "TEXT NOT NULL DEFAULT ''")
+  addColumn(db, 'cash_entries', 'category', "TEXT NOT NULL DEFAULT ''")
+  addColumn(db, 'cash_entries', 'supplier_id', 'INTEGER')
+  // Qo'lda yozuv qaysi qarzga tegishli: 'debt' (mijoz), 'loan' (pul qarzi to'lovi), 'newloan' (shu yozuv bilan ochilgan qarz)
+  addColumn(db, 'cash_entries', 'ref', "TEXT NOT NULL DEFAULT ''")
+  addColumn(db, 'cash_entries', 'ref_id', 'INTEGER')
+  addColumn(db, 'cash_entries', 'payment_id', 'INTEGER')
+  addColumn(db, 'cash_entries', 'party', "TEXT NOT NULL DEFAULT ''")
+  addColumn(db, 'debts', 'debtor_id', 'INTEGER')
   addColumn(db, 'writeoffs', 'cancelled_at', 'TEXT')
   addColumn(db, 'sales', 'discount', 'INTEGER NOT NULL DEFAULT 0')
   addColumn(db, 'sales', 'card_amount', 'INTEGER NOT NULL DEFAULT 0')
   for (const c of ['note', 'ready_time', 'address', 'photo']) addColumn(db, 'orders', c, "TEXT NOT NULL DEFAULT ''")
   addColumn(db, 'products', 'shelf_days', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn(db, 'products', 'image', 'TEXT')
+  addColumn(db, 'sales', 'kind', "TEXT NOT NULL DEFAULT 'zal'")
+  addColumn(db, 'sales', 'contact_phone', "TEXT NOT NULL DEFAULT ''")
+  addColumn(db, 'sales', 'address', "TEXT NOT NULL DEFAULT ''")
+  addColumn(db, 'sales', 'delivery_fee', 'INTEGER NOT NULL DEFAULT 0')
   addColumn(db, 'expenses', 'employee_id', 'INTEGER')
   if (addColumn(db, 'purchases', 'method', "TEXT NOT NULL DEFAULT 'naqd'")) {
     // Eski xaridlarning to'lov turi kassa yozuvidan olinadi
@@ -165,6 +218,15 @@ export function now(d = new Date()): string {
 }
 
 export const today = () => now().slice(0, 10)
+
+/** Formadan kelgan sana-soat ('YYYY-MM-DDTHH:MM'). Bo'sh bo'lsa hozirgi vaqt. */
+export function readAt(value?: string): string {
+  const time = now()
+  const at = value ? value.replace('T', ' ') : time.slice(0, 16)
+  check(/^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(at), "Sana yoki soat noto'g'ri")
+  check(at <= time.slice(0, 16), "Sana kelajakda bo'lishi mumkin emas")
+  return at === time.slice(0, 16) ? time : `${at}:00`
+}
 
 export function check(cond: unknown, message: string): asserts cond {
   if (!cond) throw new Error(message)

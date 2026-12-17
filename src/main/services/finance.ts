@@ -178,7 +178,14 @@ export function journal(db: DB, from: string, to: string, group: 'day' | 'month'
   const { balance } = get<{ balance: number }>(db,
     "SELECT COALESCE(SUM(CASE direction WHEN 'kirim' THEN amount ELSE -amount END),0) AS balance FROM cash_entries")!
   return {
-    entries: all<CashEntry>(db, `SELECT * FROM cash_entries ${where} ORDER BY created_at DESC, id DESC LIMIT 1000`, from, to),
+    // Qoldiq butun tarix bo'yicha hisoblanib, keyin davr ajratiladi
+    entries: all<CashEntry>(db, `SELECT *,
+        (SELECT name FROM suppliers WHERE id = c.supplier_id) AS supplier_name,
+        (SELECT u.full_name FROM cash_log l JOIN users u ON u.id = l.user_id WHERE l.entry_id = c.id AND l.action = 'qoshildi') AS user_name,
+        (SELECT COUNT(*) FROM cash_log l WHERE l.entry_id = c.id AND l.action = 'tahrirlandi') AS edits
+      FROM (SELECT *, SUM(CASE direction WHEN 'kirim' THEN amount ELSE -amount END)
+        OVER (PARTITION BY method ORDER BY created_at, id) AS account_balance FROM cash_entries) c
+      ${where} ORDER BY created_at DESC, id DESC LIMIT 1000`, from, to),
     periods,
     income: periods.reduce((s, p) => s + p.income, 0),
     outcome: periods.reduce((s, p) => s + p.outcome, 0),
@@ -203,7 +210,10 @@ export function dashboard(db: DB, from: string, to: string): Dashboard {
   const expenseRows = all<{ day: string; name: string; value: number }>(db, `
     SELECT expense_date AS day, category AS name, amount AS value FROM expenses WHERE cancelled_at IS NULL AND expense_date BETWEEN ?1 AND ?2
     UNION ALL
-    SELECT substr(created_at,1,10), 'writeoff', value FROM writeoffs WHERE cancelled_at IS NULL AND substr(created_at,1,10) BETWEEN ?1 AND ?2`, from, to)
+    SELECT substr(created_at,1,10), 'writeoff', value FROM writeoffs WHERE cancelled_at IS NULL AND substr(created_at,1,10) BETWEEN ?1 AND ?2
+    UNION ALL
+    SELECT substr(created_at,1,10), category, amount FROM cash_entries WHERE source = 'qolda' AND direction = 'chiqim'
+      AND category IN ('ijara','kommunal','oylik') AND cancelled_at IS NULL AND substr(created_at,1,10) BETWEEN ?1 AND ?2`, from, to)
   const types = new Map<string, number>()
   for (const e of expenseRows) {
     days.get(e.day)!.expenses += e.value

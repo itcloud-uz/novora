@@ -13,7 +13,10 @@ import * as fin from '../src/main/services/finance'
 import * as shifts from '../src/main/services/shifts'
 import * as reports from '../src/main/services/reports'
 import * as sms from '../src/main/services/sms'
+import * as money from '../src/main/services/money'
+import * as people from '../src/main/services/debtors'
 import * as debtsSvc from '../src/main/services/debts'
+import { payroll } from '../src/main/services/payroll'
 import { createApi, type Host } from '../src/main/api'
 import { lineTotal } from '../src/shared/units'
 
@@ -191,6 +194,21 @@ describe('kirish', () => {
 describe('yangi imkoniyatlar', () => {
   const kofe = (n: number) => [{ productId: prod('kofe').id, qty: n }]
 
+  it('xato kirim tahrirlanadi: qoldiq, qiymat va pul moslanadi', () => {
+    // 1-kirim: omborda faqat shu un bor, bir qismi pishirishga ketgan
+    products.bake(db, prod('san-sebastyan').id, 1, U)
+    expect(() => stock.updatePurchase(db, 1, 0.001, 'kg', 6000)).toThrow(/ishlatilgan/)
+    const before = cash()
+    const start = ing('un')
+    stock.addPurchase(db, { name: 'un', qty: 100, unit: 'kg', price: 6000, priceMode: 'unit', method: 'naqd' }, U)
+    const pid = stock.movements(db, ing('un').id)[0].purchase_id!
+    stock.updatePurchase(db, pid, 10, 'kg', 7000)
+    expect(ing('un')).toMatchObject({ qty: start.qty + 10000, stock_value: start.stock_value + 70000 })
+    expect(stock.movements(db, ing('un').id)[0]).toMatchObject({ qty: 10000, value: 70000 })
+    expect(cash()).toBe(before - 70000)
+    expect(() => stock.updatePurchase(db, pid, 0, 'kg', 6000)).toThrow()
+  })
+
   it("xato kirim bekor qilinadi, ishlatilgani yo'q", () => {
     const before = cash()
     stock.addPurchase(db, { name: 'un', qty: 100, unit: 'kg', price: 6000, priceMode: 'unit', method: 'karta' }, U)
@@ -221,6 +239,21 @@ describe('yangi imkoniyatlar', () => {
     expect(() => sales.createSale(db, { lines: kofe(1), payment: 'naqd', discount: 1501 }, U, 10)).toThrow(/Chegirma/)
     sales.cancelSale(db, s.id, U)
     expect(cash()).toBe(before)
+  })
+
+  it('sotuv turi: zal va yetkazish (haq jamiga qo\'shiladi)', () => {
+    const before = cash()
+    const zal = sales.createSale(db, { lines: kofe(1), payment: 'naqd' }, U)
+    expect(zal).toMatchObject({ kind: 'zal', phone: '', address: '', delivery_fee: 0, total: 15000 })
+    const del = sales.createSale(db, { lines: kofe(1), payment: 'karta', kind: 'yetkazish', phone: '+998901112233', address: 'Navoiy 5', fee: 8000, discount: 1000 }, U, 10)
+    expect(del).toMatchObject({ kind: 'yetkazish', address: 'Navoiy 5', delivery_fee: 8000, total: 22000, discount: 1000 })
+    expect(cash() - before).toBe(15000 + 22000)
+    expect(() => sales.createSale(db, { lines: kofe(1), payment: 'naqd', kind: 'yetkazish', phone: '12', address: 'x' }, U)).toThrow(/telefon/)
+    expect(() => sales.createSale(db, { lines: kofe(1), payment: 'naqd', kind: 'yetkazish', phone: '+998901112233', address: ' ' }, U)).toThrow(/manzil/)
+    expect(() => sales.createSale(db, { lines: kofe(1), payment: 'naqd', kind: 'x' as never }, U)).toThrow(/turi/)
+    expect(sales.listSales(db, today()).map((s) => s.kind).sort()).toEqual(['yetkazish', 'zal'])
+    sales.cancelSale(db, del.id, U)
+    expect(cash() - before).toBe(15000)
   })
 
   it('smena kamomadni ko\'rsatadi', () => {
@@ -258,6 +291,191 @@ describe('yangi imkoniyatlar', () => {
     auth.createUser(db, { login: 'x', password: '1111', full_name: 'X', role: 'cashier' })
     for (let i = 0; i < 5; i++) expect(() => auth.login(db, 'x', '0000')).toThrow(/noto'g'ri/)
     expect(() => auth.login(db, 'x', '1111')).toThrow(/urinish/)
+  })
+})
+
+describe("ta'minotchi, pul qarzi va kirim-chiqim", () => {
+  it("nasiyaga kirim kassaga tegmaydi, to'lov qarzni kamaytiradi", () => {
+    money.saveSupplier(db, { name: 'Anvar aka', phone: '', note: '' })
+    const id = money.listSuppliers(db)[0].id
+    const before = cash()
+    expect(() => stock.addPurchase(db, { name: 'un', qty: 1, unit: 'kg', price: 6000, priceMode: 'unit', method: 'nasiya' }, U)).toThrow()
+    stock.addPurchase(db, { name: 'un', qty: 10, unit: 'kg', price: 7000, priceMode: 'unit', method: 'nasiya', supplier_id: id }, U)
+    const pid = stock.movements(db, ing('un').id)[0].purchase_id!
+    stock.updatePurchase(db, pid, 10, 'kg', 8000)
+    expect(cash()).toBe(before)
+    expect(money.listSuppliers(db)[0]).toMatchObject({ bought: 80000, debt: 80000 })
+    expect(() => money.paySupplier(db, id, 90000, 'naqd', U)).toThrow()
+    money.paySupplier(db, id, 30000, 'naqd', U)
+    expect(cash()).toBe(before - 30000)
+    expect(money.listSuppliers(db)[0].debt).toBe(50000)
+    expect(() => money.archiveSupplier(db, id)).toThrow()
+    money.cancelSupplierPayment(db, money.supplierHistory(db, id).payments[0].id)
+    expect(cash()).toBe(before)
+    stock.cancelPurchase(db, pid, U)
+    expect(cash()).toBe(before)
+    expect(money.listSuppliers(db)[0].debt).toBe(0)
+  })
+
+  it("pul qarzi berish va olish kassaga yoziladi", () => {
+    const before = cash()
+    const loan = { name: 'Vali', phone: '', amount: 100000, method: 'naqd' as const, note: '', due_date: '' }
+    money.addLoan(db, { ...loan, direction: 'berdik' }, U)
+    expect(cash()).toBe(before - 100000)
+    const id = money.listLoans(db)[0].id
+    money.payLoan(db, id, 40000, 'naqd', U)
+    expect(money.listLoans(db)[0]).toMatchObject({ paid: 40000, remaining: 60000 })
+    expect(() => money.cancelLoan(db, id)).toThrow()
+    expect(() => money.payLoan(db, id, 70000, 'naqd', U)).toThrow()
+    money.cancelLoanPayment(db, money.loanPayments(db, id)[0].id)
+    money.cancelLoan(db, id)
+    expect(cash()).toBe(before)
+    money.addLoan(db, { ...loan, direction: 'oldik' }, U)
+    expect(cash()).toBe(before + 100000)
+  })
+
+  it('umumiy holat: kassa, karta, qarzlar va balans', () => {
+    money.saveSupplier(db, { name: 'Anvar aka', phone: '', note: '' })
+    const id = money.listSuppliers(db)[0].id
+    const before = money.summary(db)
+    stock.addPurchase(db, { name: 'un', qty: 10, unit: 'kg', price: 7000, priceMode: 'unit', method: 'nasiya', supplier_id: id }, U)
+    money.addLoan(db, { direction: 'oldik', name: 'Bank', phone: '', amount: 100000, method: 'karta', note: '', due_date: '' }, U)
+    money.addLoan(db, { direction: 'berdik', name: 'Vali', phone: '', amount: 30000, method: 'naqd', note: '', due_date: '' }, U)
+    const after = money.summary(db)
+    expect(after).toMatchObject({ supplierDebt: 70000, loansTaken: 100000, loansGiven: 30000 })
+    expect(after.card).toBe(before.card + 100000)
+    expect(after.cash).toBe(before.cash - 30000)
+    // Tovar qarzi balansni kamaytiradi; pul qarzi olish yoki berish o'zgartirmaydi
+    expect(after.balance).toBe(before.balance - 70000)
+  })
+
+  it("kategoriya, sana va tahrirlash: ta'minotchi qarzi va foyda moslanadi", () => {
+    money.saveSupplier(db, { name: 'Anvar aka', phone: '', note: '' })
+    const id = money.listSuppliers(db)[0].id
+    const before = cash()
+    const base = { method: 'naqd' as const, note: '', category: 'taminotchi' as const, supplier_id: id }
+    expect(() => money.addCash(db, { ...base, direction: 'kirim', amount: 100, supplier_id: null }, U)).toThrow()
+    expect(() => money.addCash(db, { ...base, direction: 'kirim', amount: 100, at: '2999-01-01T10:00' }, U)).toThrow(/kelajakda/)
+    money.addCash(db, { ...base, direction: 'kirim', amount: 100000, at: '2020-03-05T09:30' }, U)
+    money.addCash(db, { ...base, direction: 'chiqim', amount: 40000 }, U)
+    expect(money.listSuppliers(db)[0]).toMatchObject({ received: 100000, given: 40000, debt: 60000 })
+    const old = () => fin.journal(db, '2020-03-05', '2020-03-05', 'day').entries
+    expect(old()[0]).toMatchObject({ created_at: '2020-03-05 09:30:00', supplier_name: 'Anvar aka' })
+    money.updateCash(db, old()[0].id, { ...base, direction: 'kirim', amount: 70000, method: 'karta', at: '2020-03-05T09:30' }, U)
+    expect(old()[0]).toMatchObject({ amount: 70000, method: 'karta' })
+    expect(money.listSuppliers(db)[0].debt).toBe(30000)
+    expect(cash()).toBe(before + 30000)
+    expect(old()[0]).toMatchObject({ edits: 1, user_name: 'Admin', account_balance: 70000 })
+    const history = money.cashHistory(db, old()[0].id)
+    expect(history.map((h) => h.action)).toEqual(['qoshildi', 'tahrirlandi'])
+    expect(history[1].before).toContain("100 000 so'm")
+    expect(history[1].after).toContain("70 000 so'm")
+    const expenses = () => fin.dashboard(db, today(), today()).expenses
+    const was = expenses()
+    money.addCash(db, { direction: 'chiqim', amount: 25000, method: 'naqd', note: '', category: 'ijara' }, U)
+    expect(expenses()).toBe(was + 25000)
+  })
+
+  it('qarzdorlar turi: qarz kamayadi, tahrirlanadi va bekor qilinganda tiklanadi', () => {
+    debts.addDebt(db, { first_name: 'Ali', last_name: '', phone: '901234567', amount: 100000, due_date: today(), note: '' }, U)
+    const did = debts.listDebts(db)[0].id
+    const debt = () => debts.listDebts(db).find((d) => d.id === did)!
+    const before = cash()
+    const base = { direction: 'kirim' as const, method: 'naqd' as const, note: '', category: 'qarzdor' as const, debtor: `debt:${did}` }
+    expect(() => money.addCash(db, { ...base, amount: 200000 }, U)).toThrow(/katta/)
+    expect(cash()).toBe(before)
+    money.addCash(db, { ...base, amount: 100000 }, U)
+    expect(debt()).toMatchObject({ remaining: 0, status: 'yopilgan' })
+    const entry = () => fin.journal(db, today(), today(), 'day').entries.find((e) => e.category === 'qarzdor' && !e.cancelled_at)!
+    money.updateCash(db, entry().id, { ...base, amount: 40000 }, U)
+    expect(debt()).toMatchObject({ remaining: 60000, status: 'ochiq' })
+    expect(entry().party).toBe('Ali')
+    money.cancelCash(db, entry().id, U)
+    expect(debt()).toMatchObject({ remaining: 100000, status: 'ochiq' })
+    expect(cash()).toBe(before)
+
+    // Yangi qarz berish va uni qaytarib olish
+    money.addCash(db, { direction: 'chiqim', amount: 50000, method: 'naqd', note: '', category: 'qarzdor', debtor: 'new', debtor_name: 'Vali' }, U)
+    const loan = () => money.listLoans(db)[0]
+    expect(loan()).toMatchObject({ direction: 'berdik', name: 'Vali', remaining: 50000 })
+    const newEntry = entry().id
+    expect(() => money.cancelLoan(db, loan().id)).toThrow(/Kirim-chiqim/)
+    money.addCash(db, { direction: 'kirim', amount: 20000, method: 'naqd', note: '', category: 'qarzdor', debtor: `loan:${loan().id}` }, U)
+    expect(loan().remaining).toBe(30000)
+    expect(() => money.cancelCash(db, newEntry, U)).toThrow(/to'lov/)
+    expect(() => money.cancelLoanPayment(db, money.loanPayments(db, loan().id)[0].id)).toThrow(/Kirim-chiqim/)
+    expect(cash()).toBe(before - 30000)
+  })
+
+  it("qo'lda kirim-chiqim qo'shiladi va faqat shunisi bekor qilinadi", () => {
+    const before = cash()
+    expect(() => money.addCash(db, { direction: 'kirim', amount: 5000, method: 'naqd', note: ' ' }, U)).toThrow()
+    money.addCash(db, { direction: 'chiqim', amount: 5000, method: 'naqd', note: 'egasi oldi' }, U)
+    expect(cash()).toBe(before - 5000)
+    const entries = () => fin.journal(db, today(), today(), 'day').entries
+    const id = entries().find((e) => e.source === 'qolda')!.id
+    money.cancelCash(db, id, U)
+    expect(cash()).toBe(before)
+    expect(() => money.cancelCash(db, id, U)).toThrow()
+    expect(() => money.cancelCash(db, entries().find((e) => e.source === 'xarid')!.id, U)).toThrow()
+  })
+})
+
+describe('qarzdorlar (mahsulot qarzi)', () => {
+  const add = () => people.saveDebtor(db, { first_name: 'Karim', last_name: 'aka', phone: '+998 90 555 44 33', address: 'Chilonzor', note: '' })
+  const one = (id: number) => people.listDebtors(db).find((d) => d.id === id)!
+
+  it("berilgan va olingan mahsulot ombor va qarzni o'zgartiradi, tahrirlanadi va bekor qilinadi", () => {
+    const id = add()
+    const before = cash()
+    const un = ing('un')
+    const give = { debtor_id: id, kind: 'berdik' as const, note: '', items: [{ name: 'un', qty: 2, unit: 'kg' as const, price: 8000 }] }
+    expect(() => people.addOp(db, { ...give, items: [{ name: 'un', qty: 100, unit: 'kg', price: 1 }] }, U)).toThrow(/yetarli emas/)
+    people.addOp(db, give, U)
+    expect(ing('un').qty).toBe(un.qty - 2000)
+    expect(one(id)).toMatchObject({ they_owe: 16000, we_owe: 0, address: 'Chilonzor' })
+    const op = () => people.detail(db, id).ops[0]
+    people.updateOp(db, op().id, { ...give, items: [{ name: 'un', qty: 3, unit: 'kg', price: 8000 }] }, U)
+    people.updateOp(db, op().id, { ...give, items: [{ name: 'un', qty: 1000, unit: 'g', price: 8 }] }, U)
+    expect(ing('un').qty).toBe(un.qty - 1000)
+    expect(one(id).they_owe).toBe(8000)
+    people.cancelOp(db, op().id, U)
+    expect(ing('un')).toMatchObject({ qty: un.qty, stock_value: un.stock_value })
+    expect(cash()).toBe(before)
+
+    // Biz oldik: omborda yangi mahsulot paydo bo'ladi, to'lov kassadan chiqadi
+    people.addOp(db, { debtor_id: id, kind: 'oldik', note: '', items: [{ name: 'asal', qty: 1.5, unit: 'litr', price: 60000 }] }, U)
+    expect(ing('asal')).toMatchObject({ unit: 'ml', qty: 1500 })
+    expect(one(id).we_owe).toBe(90000)
+    people.pay(db, id, 'chiqim', 40000, 'naqd', U)
+    expect(cash()).toBe(before - 40000)
+    expect(one(id).we_owe).toBe(50000)
+    const goods = people.detail(db, id).ops.find((o) => o.kind === 'oldik')!
+    expect(() => people.cancelOp(db, goods.id, U)).toThrow(/to'lov/)
+    expect(() => people.archiveDebtor(db, id)).toThrow()
+    people.cancelOp(db, people.detail(db, id).ops.find((o) => o.kind === 'tolov_chiqim')!.id, U)
+    people.cancelOp(db, goods.id, U)
+    expect(cash()).toBe(before)
+    expect(one(id).we_owe).toBe(0)
+  })
+
+  it("Kassadagi qarz telefon bo'yicha bog'lanadi; Kirim-chiqimdan to'lov qabul qilinadi", () => {
+    const id = add()
+    debts.addDebt(db, { first_name: 'Karim', last_name: '', phone: '905554433', amount: 30000, due_date: today(), note: '' }, U)
+    expect(one(id)).toMatchObject({ sales_debt: 30000, they_owe: 30000 })
+    expect(people.listDebtors(db)).toHaveLength(1)
+    people.saveDebtor(db, { id, first_name: 'Karimjon', last_name: '', phone: '905554433', address: '', note: '' })
+    expect(debts.listDebts(db)[0].first_name).toBe('Karimjon')
+
+    people.addOp(db, { debtor_id: id, kind: 'berdik', note: '', items: [{ name: 'shakar', qty: 1, unit: 'kg', price: 14000 }] }, U)
+    const before = cash()
+    money.addCash(db, { direction: 'kirim', amount: 10000, method: 'naqd', note: '', category: 'qarzdor', debtor: `person:${id}` }, U)
+    expect(one(id).goods_given).toBe(4000)
+    const payment = people.detail(db, id).ops.find((o) => o.kind === 'tolov_kirim')!
+    expect(() => people.cancelOp(db, payment.id, U)).toThrow(/Kirim-chiqim/)
+    money.cancelCash(db, fin.journal(db, today(), today(), 'day').entries.find((e) => e.ref === 'person')!.id, U)
+    expect(one(id).goods_given).toBe(14000)
+    expect(cash()).toBe(before)
   })
 })
 
@@ -364,5 +582,46 @@ describe('PIN va avtomatik smena', () => {
     // Qo'lda yuborilgan summa qabul qilinmaydi
     expect(shifts.listShifts(db)[0]).toMatchObject({ counted: null, expected: 30000 })
     expect(reports.listAttendance(db, today(), today()).filter((a) => a.left_at)).toHaveLength(1)
+  })
+})
+
+describe('Ish haqi', () => {
+  const add = (full_name: string, pin: string, pay: object) =>
+    auth.createUser(db, { login: '', password: '', full_name, role: 'cashier', pin, ...pay })
+  const id = (name: string) => auth.listUsers(db).find((u) => u.full_name === name)!.id
+  const of = (name: string) => payroll(db, today(), today()).find((p) => p.full_name === name)!
+
+  it('soatbay: kelgan va ketgan vaqt orasi, kun bo\'yicha', () => {
+    add('Ali', '1111', { pay_type: 'soat', hour_rate: 20000 })
+    reports.startVisit(db, id('Ali'))
+    // 00:00 dan 02:30 gacha ishlangan
+    db.prepare('UPDATE attendance SET came_at = ?, left_at = ?').run(`${today()} 00:00:00`, `${today()} 02:30:00`)
+    expect(of('Ali')).toMatchObject({ minutes: 150, earned: 50000 })
+    expect(of('Ali').days[0].visits).toEqual([{ from: '00:00', to: '02:30', lost: false, minutes: 150, earned: 50000 }])
+    // Stavka o'zgarsa, tugagan ish eski stavkada qoladi
+    auth.updateUser(db, id('Ali'), { full_name: 'Ali', phone: '', position: '', role: 'cashier', pay_type: 'soat', hour_rate: 90000 }, U)
+    expect(of('Ali').earned).toBe(50000)
+  })
+
+  it('foizli: faqat o\'z savdosidan, bekor qilingani hisobga kirmaydi', () => {
+    add('Vali', '2222', { pay_type: 'foiz', percent: 2 })
+    const kofe = { lines: [{ productId: prod('kofe').id, qty: 2 }], payment: 'naqd' as const }
+    sales.createSale(db, kofe, id('Vali'))
+    sell('kofe', 1) // boshqa xodimniki
+    expect(of('Vali')).toMatchObject({ revenue: 30000, earned: 600 })
+    db.prepare('UPDATE sales SET cancelled_at = ? WHERE user_id = ?').run(today(), id('Vali'))
+    expect(of('Vali').earned).toBe(0)
+  })
+
+  it('donabay: har bir sotilgan donaga bir xil summa', () => {
+    add('Guli', '5555', { pay_type: 'dona', item_rate: 2000 })
+    sales.createSale(db, { lines: [{ productId: prod('kofe').id, qty: 3 }], payment: 'naqd' }, id('Guli'))
+    sales.createSale(db, { lines: [{ productId: prod('kofe').id, qty: 2 }], payment: 'naqd' }, id('Guli'))
+    expect(of('Guli')).toMatchObject({ items: 5, earned: 10000 })
+  })
+
+  it('stavka kiritilmasa yoki foiz noto\'g\'ri bo\'lsa saqlanmaydi', () => {
+    expect(() => add('A', '3333', { pay_type: 'soat' })).toThrow(/soat/)
+    expect(() => add('B', '4444', { pay_type: 'foiz', percent: 120 })).toThrow(/Foiz/)
   })
 })

@@ -5,7 +5,10 @@ import * as products from './services/products'
 import * as sales from './services/sales'
 import * as debts from './services/debts'
 import * as fin from './services/finance'
+import * as money from './services/money'
+import * as debtors from './services/debtors'
 import * as shifts from './services/shifts'
+import { payroll } from './services/payroll'
 import * as reports from './services/reports'
 import * as sms from './services/sms'
 import type { Role, Settings, SystemInfo, User } from '../shared/types'
@@ -79,7 +82,11 @@ export function createApi(host: Host) {
     'users.update': admin((me, id, u) => auth.updateUser(db(), id, u, me.id)),
     'users.password': admin((_, id, password) => auth.setPassword(db(), id, password)),
     'users.active': admin((me, id, active) => auth.setActive(db(), id, active, me.id)),
-    'staff.list': admin((_, from, to) => auth.listStaff(db(), from, to)),
+    'staff.list': admin((_, from, to) => {
+      const pay = payroll(db(), from, to)
+      return auth.listStaff(db(), from, to).map((s) => ({ ...s, earned: pay.find((p) => p.user_id === s.id)?.earned ?? 0 }))
+    }),
+    'payroll.report': admin((_, from, to) => payroll(db(), from, to)),
     'attendance.list': admin((_, from, to) => reports.listAttendance(db(), from, to)),
     'users.pin': admin((_, id, pin) => auth.setPin(db(), id, String(pin))),
     // "Ishni tugatish": o'z smenasi yopiladi, davomat yoziladi. Hamma raqam bazadan, qo'lda hech narsa kiritilmaydi
@@ -104,9 +111,37 @@ export function createApi(host: Host) {
     'stock.low': admin(() => stock.lowStock(db())),
     'stock.purchase': admin((me, p) => stock.addPurchase(db(), p, me.id)),
     'stock.purchaseCancel': admin((me, id) => stock.cancelPurchase(db(), id, me.id)),
+    'stock.purchaseUpdate': admin((_, id, qty, unit, price, extra) => stock.updatePurchase(db(), id, qty, unit, price, extra)),
+    'stock.purchases': admin((_, from, to) => stock.purchaseHistory(db(), from, to)),
+    'stock.lastPurchase': admin((_, id) => stock.lastPurchase(db(), id)),
     'stock.update': admin((_, id, name, min) => stock.updateIngredient(db(), id, name, min)),
     'stock.archive': admin((_, id) => stock.archiveIngredient(db(), id)),
     'stock.movements': admin((_, id) => stock.movements(db(), id)),
+    'suppliers.list': admin(() => money.listSuppliers(db())),
+    'suppliers.save': admin((_, s) => money.saveSupplier(db(), s)),
+    'suppliers.archive': admin((_, id) => money.archiveSupplier(db(), id)),
+    'suppliers.pay': admin((me, id, amount, method) => money.paySupplier(db(), id, amount, method, me.id)),
+    'suppliers.paymentCancel': admin((_, id) => money.cancelSupplierPayment(db(), id)),
+    'suppliers.history': admin((_, id) => money.supplierHistory(db(), id)),
+    'loans.list': admin(() => money.listLoans(db())),
+    'loans.add': admin((me, l) => money.addLoan(db(), l, me.id)),
+    'loans.cancel': admin((_, id) => money.cancelLoan(db(), id)),
+    'loans.pay': admin((me, id, amount, method) => money.payLoan(db(), id, amount, method, me.id)),
+    'loans.payments': admin((_, id) => money.loanPayments(db(), id)),
+    'loans.paymentCancel': admin((_, id) => money.cancelLoanPayment(db(), id)),
+    'debtors.list': admin(() => debtors.listDebtors(db())),
+    'debtors.save': admin((_, d) => debtors.saveDebtor(db(), d)),
+    'debtors.archive': admin((_, id) => debtors.archiveDebtor(db(), id)),
+    'debtors.detail': admin((_, id) => debtors.detail(db(), id)),
+    'debtors.opAdd': admin((me, d) => debtors.addOp(db(), d, me.id)),
+    'debtors.opUpdate': admin((me, id, d) => debtors.updateOp(db(), id, d, me.id)),
+    'debtors.opCancel': admin((me, id) => debtors.cancelOp(db(), id, me.id)),
+    'debtors.pay': admin((me, id, direction, amount, method) => debtors.pay(db(), id, direction, amount, method, me.id)),
+    'cash.summary': admin(() => money.summary(db())),
+    'cash.add': admin((me, c) => money.addCash(db(), c, me.id)),
+    'cash.update': admin((me, id, c) => money.updateCash(db(), id, c, me.id)),
+    'cash.history': admin((_, id) => money.cashHistory(db(), id)),
+    'cash.cancel': admin((me, id) => money.cancelCash(db(), id, me.id)),
     'shopping.list': admin(() => reports.shoppingList(db())),
 
     'products.list': admin(() => products.listProducts(db())),
@@ -118,6 +153,8 @@ export function createApi(host: Host) {
 
     // Kassirga tannarx va foyda ko'rsatilmaydi
     'pos.catalog': staff(() => products.catalog(db())),
+    'pos.showPics': staff(() => auth.getValue(db(), 'show_pics') !== '0'),
+    'products.showPics': admin((_, on) => auth.setValue(db(), 'show_pics', on ? '1' : '0')),
     'pos.maxDiscount': staff((me) => (me.role === 'admin' ? 100 : Number(auth.getSettings(db()).max_discount))),
     'pos.sell': staff((me, input) => sales.createSale(db(), input, me.id,
       me.role === 'admin' ? 100 : Number(auth.getSettings(db()).max_discount))),
@@ -151,7 +188,7 @@ export function createApi(host: Host) {
     'orders.create': staff((me, o) => fin.createOrder(db(), o, me.id)),
     'orders.start': staff((_, id) => fin.startOrder(db(), id)),
     'orders.deliver': staff((me, id, payment, debt) => fin.deliverOrder(db(), id, payment, me.id, debt)),
-    'orders.cancel': admin((_, id) => fin.cancelOrder(db(), id)),
+    'orders.cancel': staff((_, id) => fin.cancelOrder(db(), id)),
     'expenses.list': admin((_, from, to) => fin.listExpenses(db(), from, to)),
     'expenses.add': admin((me, e) => fin.addExpense(db(), e, me.id)),
     'expenses.cancel': admin((_, id) => fin.cancelExpense(db(), id)),

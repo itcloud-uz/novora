@@ -87,7 +87,8 @@ export function startVisit(db: DB, userId: number): void {
     if (open?.came_at.slice(0, 10) === today()) return
     // Kechagi tugatilmagan yozuv vaqtga qo'shilmaydi
     if (open) run(db, 'UPDATE attendance SET left_at = came_at WHERE id = ?', open.id)
-    run(db, 'INSERT INTO attendance (user_id, came_at) VALUES (?,?)', userId, now())
+    run(db, "INSERT INTO attendance (user_id, came_at, rate) SELECT id, ?, CASE WHEN pay_type = 'soat' THEN hour_rate ELSE 0 END FROM users WHERE id = ?",
+      now(), userId)
   })
 }
 

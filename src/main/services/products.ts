@@ -27,7 +27,7 @@ export function listProducts(db: DB): Product[] {
 }
 
 export function catalog(db: DB): CatalogItem[] {
-  return all<CatalogItem>(db, `SELECT p.id, p.name, p.price, p.sale_type, p.prep_type, ${STOCK} AS stock,
+  return all<CatalogItem>(db, `SELECT p.id, p.name, p.price, p.sale_type, p.prep_type, p.image, ${STOCK} AS stock,
       (SELECT COALESCE(SUM(remaining_qty),0) FROM batches b WHERE b.product_id = p.id AND p.shelf_days > 0
         AND date(b.created_at, '+' || p.shelf_days || ' days') <= ?) AS expired
     FROM products p WHERE archived = 0 ORDER BY name`, today())
@@ -42,6 +42,7 @@ export function saveProduct(db: DB, p: ProductInput): void {
   check(isCount(p.recipe_yield), 'Retsept chiqimini kiriting')
   const shelf = p.shelf_days ?? 0
   check(isAmount(shelf) && shelf <= 365, "Yaroqlilik muddati noto'g'ri")
+  check(!p.image || (/^data:image\/(jpeg|png|webp);base64,/.test(p.image) && p.image.length <= 150_000), "Rasm noto'g'ri yoki juda katta")
   check(p.items.length > 0, "Retseptga kamida bitta xomashyo qo'shing")
   check(p.items.every((i) => isCount(i.qty)), "Retseptdagi miqdorlar noldan katta bo'lsin")
   check(new Set(p.items.map((i) => i.ingredient_id)).size === p.items.length, 'Retseptda xomashyo takrorlangan')
@@ -61,7 +62,7 @@ export function saveProduct(db: DB, p: ProductInput): void {
       id = run(db, 'INSERT INTO products (name, price, sale_type, prep_type, recipe_yield) VALUES (?,?,?,?,?)',
         name, p.price, p.sale_type, p.prep_type, p.recipe_yield)
     }
-    run(db, 'UPDATE products SET shelf_days = ? WHERE id = ?', shelf, id)
+    run(db, 'UPDATE products SET shelf_days = ?, image = ? WHERE id = ?', shelf, p.image || null, id)
     for (const i of p.items) run(db, 'INSERT INTO recipe_items (product_id, ingredient_id, qty) VALUES (?,?,?)', id, i.ingredient_id, i.qty)
   })
 }

@@ -1,15 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import type { Attendance, PayMethod, Role, Staff, User } from '../../../shared/types'
+import type { Attendance, PayMethod, PayType, Role, Staff, User } from '../../../shared/types'
 import { fmtMoney } from '../../../shared/units'
-import { ShiftPanel } from './Shift'
-import { api, exportCsv, Field, Input, isoDate, Modal, money, Num, RangeFilter, rangeOf, Table, Tabs, useAction, useData, useUi } from '../ui'
+import { api, exportCsv, Field, Input, isoDate, Modal, money, Num, num, RangeFilter, rangeOf, Table, useAction, useData, useUi } from '../ui'
+import { hours, payLabel } from './Payroll'
 
 const ROLE: Record<Role, string> = { admin: 'Admin', cashier: 'Xodim' }
+const OTHER = 'Boshqa'
 const POSITIONS = ['Sotuvchi', 'Kassir', 'Qandolatchi', 'Barista', 'Yetkazib beruvchi']
-const hours = (minutes: number) => `${Math.floor(minutes / 60)} soat ${minutes % 60} daq`
+// Soatbay, foizli va donabayda davrdagi hisoblangan pul, oylikda esa oylik maoshi
+const due = (s: Staff, month: boolean) => (s.pay_type === 'oylik' ? (month ? s.salary : 0) + s.earned : s.earned)
 
 export function StaffPage({ user }: { user: User }) {
-  const [tab, setTab] = useState<'staff' | 'shift'>('staff')
   const [range, setRange] = useState(rangeOf('oy'))
   const [staff] = useData<Staff[]>([], 'staff.list', range.from, range.to)
   const [visits] = useData<Attendance[]>([], 'attendance.list', range.from, range.to)
@@ -18,32 +19,28 @@ export function StaffPage({ user }: { user: User }) {
   const [paying, setPaying] = useState<Staff | null>(null)
   const { act } = useAction()
   const { confirm } = useUi()
-  // "Qoldi" faqat to'liq oy tanlanganda ma'noli
+  // Oylik maosh faqat to'liq oy tanlanganda hisobga olinadi
   const month = range.preset === 'oy'
   return (
     <section>
       <header className="page">
         <h1>Xodimlar</h1>
-        <Tabs value={tab} onChange={setTab} tabs={[['staff', 'Xodimlar'], ['shift', 'Smena']]} />
-        {tab === 'staff' && <>
         <RangeFilter value={range} onChange={setRange} />
         <button onClick={() => exportCsv(`xodimlar-${range.from}-${range.to}`,
-          ['Ism', 'Lavozim', 'Zakazlar', 'Sotuvlar', 'Savdo', 'Ish kuni', 'Ish soati', 'Oylik', "To'langan", 'Kassa farqi'],
-          staff.map((s) => [s.full_name, s.position, s.orders, s.sales, s.revenue, s.days, hours(s.minutes), s.salary, s.paid, -s.shortage]))}>
+          ['Ism', 'Lavozim', 'Zakazlar', 'Sotuvlar', 'Savdo', 'Ish kuni', 'Ish soati', 'Ish haqi turi', 'Hisoblandi', "To'langan", 'Kassa farqi'],
+          staff.map((s) => [s.full_name, s.position, s.orders, s.sales, s.revenue, s.days, hours(s.minutes), payLabel(s), due(s, month), s.paid, -s.shortage]))}>
           Excel'ga chiqarish
         </button>
         <button className="primary" onClick={() => setEditing({})}>+ Xodim qo'shish</button>
-        </>}
       </header>
-      {tab === 'shift' ? <ShiftPanel /> : <>
-      <Table head={['Ism', 'Lavozim', 'Zakaz / sotuv', 'Savdo', 'Ish kuni / soati', 'Oylik', "To'langan", month ? 'Qoldi' : '', 'Kassa kamomadi', '']}>
+      <Table head={['Ism', 'Lavozim', 'Zakaz / sotuv', 'Savdo', 'Ish kuni / soati', 'Ish haqi', "To'langan", 'Qoldi', 'Kassa kamomadi', '']}>
         {staff.map((s) => (
           <tr key={s.id} className={s.active ? '' : 'cancelled'}>
             <td>{s.full_name}<small className="muted block">{ROLE[s.role]}{s.role === 'admin' && ` · ${s.login}`}{s.phone && ` · ${s.phone}`}</small>
               {s.role === 'cashier' && !s.has_pin && <span className="badge warn">PIN yo'q</span>}</td>
             <td>{s.position || '—'}</td><td>{s.orders} / {s.sales}</td><td>{fmtMoney(s.revenue)}</td>
-            <td>{s.days} kun, {hours(s.minutes)}</td><td>{s.salary ? fmtMoney(s.salary) : '—'}</td><td>{fmtMoney(s.paid)}</td>
-            <td>{month && s.salary ? fmtMoney(s.salary - s.paid) : '—'}</td>
+            <td>{s.days} kun, {hours(s.minutes)}</td><td>{due(s, month) ? fmtMoney(due(s, month)) : '—'}{s.pay_type !== 'oylik' && <small className="muted block">{payLabel(s)}</small>}</td><td>{fmtMoney(s.paid)}</td>
+            <td>{due(s, month) ? fmtMoney(due(s, month) - s.paid) : '—'}</td>
             <td className={s.shortage > 0 ? 'neg' : ''}>{s.shortage > 0 ? fmtMoney(s.shortage) : '—'}</td>
             <td className="row-actions">
               <button onClick={() => setPaying(s)}>Pul berish</button>
@@ -62,8 +59,7 @@ export function StaffPage({ user }: { user: User }) {
       <Table head={['Xodim', 'Keldi', 'Ketdi']} empty="Bu oraliqda yozuv yo'q">
         {visits.map((v) => <tr key={v.id}><td>{v.user_name}</td><td>{v.came_at.slice(0, 16)}</td><td>{v.left_at?.slice(0, 16) ?? '—'}</td></tr>)}
       </Table>
-      </>}
-      {editing && <StaffForm person={editing.person} self={editing.person?.id === user.id} onClose={() => setEditing(null)} />}
+      {editing && <StaffForm person={editing.person} self={editing.person?.id === user.id} positions={staff.map((s) => s.position)} onClose={() => setEditing(null)} />}
       {resetting && <Password person={resetting} onClose={() => setResetting(null)} />}
       {paying && <Pay person={paying} onClose={() => setPaying(null)} />}
     </section>
@@ -100,12 +96,19 @@ function Pay({ person, onClose }: { person: Staff; onClose: () => void }) {
   )
 }
 
-function StaffForm({ person, self, onClose }: { person?: Staff; self: boolean; onClose: () => void }) {
+function StaffForm({ person, self, positions, onClose }: { person?: Staff; self: boolean; positions: string[]; onClose: () => void }) {
   const [full_name, setName] = useState(person?.full_name ?? '')
   const [position, setPosition] = useState(person?.position ?? '')
+  const [custom, setCustom] = useState(false)
+  // Oldin «Boshqa» orqali yozilgan lavozimlar ham ro'yxatda turadi
+  const names = [...new Set([...POSITIONS, ...positions.filter(Boolean)])]
   const [phone, setPhone] = useState(person?.phone ?? '+998 ')
   const [role, setRole] = useState<Role>(person?.role ?? 'cashier')
   const [salary, setSalary] = useState(person?.salary ? String(person.salary) : '')
+  const [payType, setPayType] = useState<PayType>(person?.pay_type ?? 'oylik')
+  const [hourRate, setHourRate] = useState(person?.hour_rate ? String(person.hour_rate) : '')
+  const [percent, setPercent] = useState(person?.percent ? String(person.percent) : '')
+  const [itemRate, setItemRate] = useState(person?.item_rate ? String(person.item_rate) : '')
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const [pin, setPin] = useState('')
@@ -113,7 +116,7 @@ function StaffForm({ person, self, onClose }: { person?: Staff; self: boolean; o
   const cashier = role === 'cashier'
   const save = async (e: FormEvent) => {
     e.preventDefault()
-    const common = { full_name, position, role, salary: money(salary), phone: phone.trim() === '+998' ? '' : phone }
+    const common = { full_name, position, role, pay_type: payType, salary: money(salary), hour_rate: money(hourRate), percent: num(percent) || 0, item_rate: money(itemRate), phone: phone.trim() === '+998' ? '' : phone }
     const ok = await act(() => person ? api('users.update', person.id, common) : api('users.create', cashier ? { ...common, login: '', password: '', pin } : { ...common, login, password }),
       person ? 'Saqlandi' : "Xodim qo'shildi")
     if (ok) onClose()
@@ -124,11 +127,36 @@ function StaffForm({ person, self, onClose }: { person?: Staff; self: boolean; o
         <div className="grid2">
           <Field label="Ism familiya"><Input value={full_name} onValue={setName} autoFocus required /></Field>
           <Field label="Lavozim">
-            <Input value={position} onValue={setPosition} list="positions" />
-            <datalist id="positions">{POSITIONS.map((p) => <option key={p} value={p} />)}</datalist>
+            {custom ? (
+              <span className="name-input">
+                <Input placeholder="Lavozimni yozing" value={position} onValue={setPosition} autoFocus required />
+                <button type="button" className="icon" aria-label="Ro'yxatga qaytish" title="Ro'yxatga qaytish"
+                  onClick={() => { setCustom(false); setPosition('') }}>✕</button>
+              </span>
+            ) : (
+              <select value={position} onChange={(e) => {
+                if (e.target.value !== OTHER) return setPosition(e.target.value)
+                setCustom(true)
+                setPosition('')
+              }}>
+                <option value="">—</option>
+                {names.map((p) => <option key={p}>{p}</option>)}
+                <option>{OTHER}</option>
+              </select>
+            )}
           </Field>
           <Field label="Telefon"><Input type="tel" value={phone} onValue={setPhone} /></Field>
-          <Field label="Oylik (so'm)"><Num value={salary} onValue={setSalary} /></Field>
+          {cashier && (
+            <Field label="Ish haqi turi">
+              <select value={payType} onChange={(e) => setPayType(e.target.value as PayType)}>
+                <option value="oylik">Oylik</option><option value="soat">Soatbay</option><option value="foiz">Foizli (savdodan)</option><option value="dona">Donabay (har donaga)</option>
+              </select>
+            </Field>
+          )}
+          {cashier && payType === 'soat' ? <Field label="1 soat narxi (so'm)"><Num value={hourRate} onValue={setHourRate} required /></Field>
+            : cashier && payType === 'foiz' ? <Field label="Savdodan foiz (%)"><Num value={percent} onValue={setPercent} required /></Field>
+              : cashier && payType === 'dona' ? <Field label="1 dona uchun (so'm)"><Num value={itemRate} onValue={setItemRate} required /></Field>
+              : <Field label="Oylik (so'm)"><Num value={salary} onValue={setSalary} /></Field>}
           <Field label="Huquqi">
             <select value={role} disabled={self} onChange={(e) => setRole(e.target.value as Role)}>
               <option value="cashier">Xodim (Kassa, Zakaz, Qarz)</option><option value="admin">Admin (hamma bo'lim)</option>

@@ -1,6 +1,6 @@
 import { all, check, get, isAmount, isCount, now, run, tx, type DB } from '../db'
-import type { Ingredient, Movement, PurchaseInput } from '../../shared/types'
-import { baseOf, factor, fmtQty, toBase, type BaseUnit } from '../../shared/units'
+import type { PayMethod, LastPurchase, PurchaseRow, Ingredient, Movement, PurchaseInput } from '../../shared/types'
+import { baseOf, factor, fmtQty, toBase, type BaseUnit, type InputUnit } from '../../shared/units'
 
 export function listIngredients(db: DB): Ingredient[] {
   return all<Ingredient>(db, `
@@ -19,7 +19,10 @@ export function addPurchase(db: DB, p: PurchaseInput, userId: number): void {
   const qty = toBase(p.qty, p.unit)
   check(isCount(qty), "Miqdor noldan katta bo'lsin")
   check(isAmount(p.price), "Narx noto'g'ri")
-  check(p.method === 'naqd' || p.method === 'karta', "To'lov turini tanlang")
+  check(p.method === 'naqd' || p.method === 'karta' || p.method === 'nasiya', "To'lov turini tanlang")
+  const supplier = p.supplier_id ? get<{ name: string }>(db, 'SELECT name FROM suppliers WHERE id = ? AND archived = 0', p.supplier_id) : undefined
+  check(!p.supplier_id || supplier, "Ta'minotchi topilmadi")
+  check(p.method !== 'nasiya' || supplier, "Nasiyaga olish uchun ta'minotchini tanlang")
   const total = p.priceMode === 'total' ? p.price : Math.round((p.price * qty) / factor(p.unit))
   const min = p.min === undefined ? undefined : toBase(p.min, p.unit)
   check(min === undefined || isAmount(min), "Minimal chegara noto'g'ri")
@@ -30,12 +33,13 @@ export function addPurchase(db: DB, p: PurchaseInput, userId: number): void {
     const id = found?.id ?? run(db, 'INSERT INTO ingredients (name, unit, created_at) VALUES (?,?,?)', name, unit, time)
     run(db, 'UPDATE ingredients SET qty = qty + ?, stock_value = stock_value + ?, min_qty = COALESCE(?, min_qty) WHERE id = ?',
       qty, total, min ?? null, id)
-    const pid = run(db, 'INSERT INTO purchases (ingredient_id, qty, total_cost, user_id, created_at, method) VALUES (?,?,?,?,?,?)',
-      id, qty, total, userId, time, p.method)
+    const pid = run(db, 'INSERT INTO purchases (ingredient_id, qty, total_cost, user_id, created_at, method, supplier_id) VALUES (?,?,?,?,?,?,?)',
+      id, qty, total, userId, time, p.method, p.supplier_id || null)
     move(db, id, qty, total, 'xarid', 'purchase', pid, userId)
-    if (total > 0) {
+    // Nasiyaga olingan bo'lsa, pul keyin Ta'minotchilar bo'limida to'lanadi
+    if (total > 0 && p.method !== 'nasiya') {
       run(db, "INSERT INTO cash_entries (direction, amount, method, source, note, created_at, purchase_id) VALUES ('chiqim',?,?,'xarid',?,?,?)",
-        total, p.method, `${name}: ${fmtQty(qty, unit)}`, time, pid)
+        total, p.method, `${name}: ${fmtQty(qty, unit)}${supplier ? ` (${supplier.name})` : ''}`, time, pid)
     }
   })
 }
@@ -63,6 +67,21 @@ export function movements(db: DB, id: number): Movement[] {
     WHERE m.ingredient_id = ? ORDER BY m.id DESC LIMIT 200`, id)
 }
 
+/** Barcha xaridlar (kirimlar) tarixi, yangisi tepada. */
+export function purchaseHistory(db: DB, from: string, to: string): PurchaseRow[] {
+  return all<PurchaseRow>(db, `SELECT p.id, p.created_at, i.name, i.unit, p.qty, p.total_cost, p.method, p.cancelled_at,
+      s.name AS supplier_name, u.full_name AS user_name
+    FROM purchases p JOIN ingredients i ON i.id = p.ingredient_id
+      LEFT JOIN suppliers s ON s.id = p.supplier_id LEFT JOIN users u ON u.id = p.user_id
+    WHERE substr(p.created_at, 1, 10) BETWEEN ? AND ? ORDER BY p.created_at DESC, p.id DESC LIMIT 1000`, from, to)
+}
+
+/** Tahrirlash oynasi uchun oxirgi bekor qilinmagan kirim. */
+export function lastPurchase(db: DB, ingredientId: number): LastPurchase | null {
+  return get<LastPurchase>(db, `SELECT id, qty, total_cost, method, supplier_id, created_at FROM purchases
+    WHERE ingredient_id = ? AND cancelled_at IS NULL ORDER BY id DESC LIMIT 1`, ingredientId) ?? null
+}
+
 /** Xato kiritilgan kirimni bekor qiladi: qoldiq, qiymat va pul qaytadi. */
 export function cancelPurchase(db: DB, id: number, userId: number): void {
   tx(db, () => {
@@ -76,14 +95,52 @@ export function cancelPurchase(db: DB, id: number, userId: number): void {
     run(db, 'UPDATE ingredients SET qty = qty - ?, stock_value = stock_value - ? WHERE id = ?', p.qty, value, p.ingredient_id)
     move(db, p.ingredient_id, -p.qty, -value, 'bekor', 'purchase', id, userId)
     run(db, 'UPDATE purchases SET cancelled_at = ? WHERE id = ?', now(), id)
-    if (p.total_cost > 0) {
+    if (p.total_cost > 0 && p.method !== 'nasiya') {
       run(db, "INSERT INTO cash_entries (direction, amount, method, source, note, created_at, purchase_id) VALUES ('kirim',?,?,'qaytarish','Kirim bekor qilindi',?,?)",
         p.total_cost, p.method, now(), id)
     }
   })
 }
 
-function move(db: DB, ingredientId: number, qty: number, value: number, reason: string, refType: string, refId: number, userId: number): void {
+/** Xato yozilgan kirimni tuzatadi (miqdor, narx, ta'minotchi, to'lov). Qoldiq, qiymat va kassa yozuvi shunga moslanadi. */
+export function updatePurchase(db: DB, id: number, qtyIn: number, unit: InputUnit, price: number,
+  extra: { priceMode?: 'unit' | 'total'; supplier_id?: number | null; method?: PayMethod | 'nasiya' } = {}): void {
+  const qty = toBase(qtyIn, unit)
+  check(isCount(qty), "Miqdor noldan katta bo'lsin")
+  check(isAmount(price), "Narx noto'g'ri")
+  const total = extra.priceMode === 'total' ? price : Math.round((price * qty) / factor(unit))
+  tx(db, () => {
+    const p = get<{ ingredient_id: number; qty: number; total_cost: number; method: string; created_at: string; cancelled_at: string | null; supplier_id: number | null }>(db,
+      'SELECT * FROM purchases WHERE id = ?', id)
+    check(p && !p.cancelled_at, 'Kirim topilmadi yoki bekor qilingan')
+    const i = get<{ name: string; qty: number; stock_value: number; unit: BaseUnit }>(db, 'SELECT * FROM ingredients WHERE id = ?', p.ingredient_id)!
+    check(baseOf(unit) === i.unit, "O'lchov birligi mos emas")
+    const left = i.qty + qty - p.qty
+    check(left >= 0, `Bu kirimning bir qismi ishlatilgan: miqdorni ${fmtQty(p.qty - i.qty, i.unit)} dan kam qilib bo'lmaydi`)
+    const value = left === 0 ? 0 : Math.max(0, i.stock_value + total - p.total_cost)
+    run(db, 'UPDATE ingredients SET qty = ?, stock_value = ? WHERE id = ?', left, value, p.ingredient_id)
+    const supplierId = extra.supplier_id === undefined ? p.supplier_id : extra.supplier_id
+    const method = extra.method ?? p.method
+    const supplier = supplierId ? get<{ name: string }>(db, 'SELECT name FROM suppliers WHERE id = ?', supplierId) : undefined
+    check(!supplierId || supplier, "Ta'minotchi topilmadi")
+    check(method === 'naqd' || method === 'karta' || method === 'nasiya', "To'lov turini tanlang")
+    check(method !== 'nasiya' || supplier, "Nasiya uchun ta'minotchini tanlang")
+    run(db, 'UPDATE purchases SET qty = ?, total_cost = ?, method = ?, supplier_id = ? WHERE id = ?', qty, total, method, supplierId, id)
+    run(db, "UPDATE stock_movements SET qty = ?, value = ? WHERE reason = 'xarid' AND ref_type = 'purchase' AND ref_id = ?", qty, total, id)
+    const note = `${i.name}: ${fmtQty(qty, i.unit)}${supplier ? ` (${supplier.name})` : ''}`
+    const entry = get<{ id: number }>(db, `SELECT id FROM cash_entries WHERE source = 'xarid'
+      AND (purchase_id = ? OR (purchase_id IS NULL AND created_at = ? AND amount = ?))`, id, p.created_at, p.total_cost)
+    if (entry && (method === 'nasiya' || total === 0)) run(db, 'DELETE FROM cash_entries WHERE id = ?', entry.id)
+    else if (entry) run(db, 'UPDATE cash_entries SET amount = ?, method = ?, note = ? WHERE id = ?', total, method, note, entry.id)
+    // Kassa yozuvi yo'q kirim (masalan, hisob 0 qilingan) tahrirlanganda pul qaytadan yozilmaydi
+    else if (method !== 'nasiya' && total > 0 && (p.method === 'nasiya' || p.total_cost === 0)) {
+      run(db, "INSERT INTO cash_entries (direction, amount, method, source, note, created_at, purchase_id) VALUES ('chiqim',?,?,'xarid',?,?,?)",
+        total, method, note, p.created_at, id)
+    }
+  })
+}
+
+export function move(db: DB, ingredientId: number, qty: number, value: number, reason: string, refType: string, refId: number, userId: number): void {
   run(db, `INSERT INTO stock_movements (ingredient_id, qty, value, reason, ref_type, ref_id, user_id, created_at)
     VALUES (?,?,?,?,?,?,?,?)`, ingredientId, qty, value, reason, refType, refId, userId, now())
 }

@@ -1,6 +1,6 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import { all, check, get, isAmount, run, tx, type DB } from '../db'
-import type { Role, Settings, Staff, User, UserInput } from '../../shared/types'
+import { all, check, get, isAmount, run, today, tx, type DB } from '../db'
+import type { PayType, Role, Settings, Staff, User, UserInput } from '../../shared/types'
 
 function hash(password: string): string {
   const salt = randomBytes(16)
@@ -14,13 +14,13 @@ function verify(password: string, stored: string): boolean {
 
 export const hasUsers = (db: DB) => !!get(db, 'SELECT 1 FROM users LIMIT 1')
 
-export const listUsers = (db: DB) => all<User>(db, 'SELECT id, login, full_name, role, active, phone, position, salary FROM users ORDER BY id')
+export const listUsers = (db: DB) => all<User>(db, 'SELECT id, login, full_name, role, active, phone, position, salary, pay_type, hour_rate, percent, item_rate FROM users ORDER BY id')
 
 /** Kirish oynasida tanlash uchun faol xodimlar. */
 export function listStaff(db: DB, from: string, to: string): Staff[] {
   const sold = 'FROM sales s WHERE s.user_id = u.id AND s.cancelled_at IS NULL AND substr(s.created_at,1,10) BETWEEN ?1 AND ?2'
   const came = 'FROM attendance a WHERE a.user_id = u.id AND substr(a.came_at,1,10) BETWEEN ?1 AND ?2'
-  return all<Staff>(db, `SELECT id, login, full_name, role, active, phone, position, salary, pin_hash != '' AS has_pin,
+  return all<Staff>(db, `SELECT id, login, full_name, role, active, phone, position, salary, pay_type, hour_rate, percent, item_rate, pin_hash != '' AS has_pin,
       (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.status != 'bekor' AND substr(o.created_at,1,10) BETWEEN ?1 AND ?2) AS orders,
       (SELECT COUNT(*) ${sold}) AS sales,
       (SELECT COALESCE(SUM(total),0) ${sold}) AS revenue,
@@ -33,14 +33,29 @@ export function listStaff(db: DB, from: string, to: string): Staff[] {
     FROM users u ORDER BY active DESC, full_name`, from, to)
 }
 
-export function updateUser(db: DB, id: number, u: { full_name: string; phone: string; position: string; role: Role; salary?: number },
+type Pay = { pay_type?: PayType; salary?: number; hour_rate?: number; percent?: number; item_rate?: number }
+
+/** Ish haqi turi va qiymati. Soatbay va foizli faqat xodimda bo'ladi (Admin PIN bilan ishlamaydi). */
+function payFields(u: Pay & { role: Role }): [PayType, number, number, number, number] {
+  const type = u.role === 'cashier' ? u.pay_type ?? 'oylik' : 'oylik'
+  check(type === 'oylik' || type === 'soat' || type === 'foiz' || type === 'dona', "Ish haqi turi noto'g'ri")
+  check(type !== 'soat' || (isAmount(u.hour_rate ?? 0) && u.hour_rate! > 0), '1 soat narxini kiriting')
+  check(type !== 'foiz' || (u.percent! > 0 && u.percent! <= 100), "Foiz 0 dan katta, 100 gacha bo'lsin")
+  check(type !== 'dona' || (isAmount(u.item_rate ?? 0) && u.item_rate! > 0), '1 dona uchun summani kiriting')
+  check(isAmount(u.salary ?? 0), "Oylik noto'g'ri")
+  return [type, type === 'oylik' ? u.salary ?? 0 : 0, type === 'soat' ? u.hour_rate! : 0, type === 'foiz' ? u.percent! : 0, type === 'dona' ? u.item_rate! : 0]
+}
+
+export function updateUser(db: DB, id: number, u: { full_name: string; phone: string; position: string; role: Role } & Pay,
   selfId: number): void {
   check(u.full_name.trim(), 'Ismni kiriting')
   check(u.role === 'admin' || u.role === 'cashier', "Rol noto'g'ri")
   check(id !== selfId || u.role === 'admin', "O'zingizni Adminlikdan olib tashlay olmaysiz")
-  check(isAmount(u.salary ?? 0), "Oylik noto'g'ri")
-  run(db, 'UPDATE users SET full_name = ?, phone = ?, position = ?, role = ?, salary = ? WHERE id = ?',
-    u.full_name.trim(), u.phone.trim(), u.position.trim(), u.role, u.salary ?? 0, id)
+  const [type, salary, rate, percent, item] = payFields(u)
+  run(db, 'UPDATE users SET full_name = ?, phone = ?, position = ?, role = ?, pay_type = ?, salary = ?, hour_rate = ?, percent = ?, item_rate = ? WHERE id = ?',
+    u.full_name.trim(), u.phone.trim(), u.position.trim(), u.role, type, salary, rate, percent, item, id)
+  // Hozir ishlayotgan xodimning bugungi vaqti ham yangi stavkada hisoblanadi
+  run(db, 'UPDATE attendance SET rate = ? WHERE user_id = ? AND left_at IS NULL AND substr(came_at,1,10) = ?', rate, id, today())
   // PIN faqat xodimlar uchun: Admin kuchli parol bilan kiradi
   if (u.role === 'admin') run(db, "UPDATE users SET pin_hash = '' WHERE id = ?", id)
 }
@@ -54,9 +69,10 @@ export function createUser(db: DB, u: UserInput): void {
   check(login, 'Login kiriting')
   check(password.length >= 4, "Parol kamida 4 belgidan iborat bo'lsin")
   check(!get(db, 'SELECT 1 FROM users WHERE login = ?', login), 'Bu login band')
+  const [type, salary, rate, percent, item] = payFields(u)
   tx(db, () => {
-    const id = run(db, 'INSERT INTO users (login, password_hash, role, full_name, phone, position, salary) VALUES (?,?,?,?,?,?,?)',
-      login, hash(password), u.role, u.full_name.trim() || login, u.phone?.trim() ?? '', u.position?.trim() ?? '', isAmount(u.salary) ? u.salary : 0)
+    const id = run(db, 'INSERT INTO users (login, password_hash, role, full_name, phone, position, pay_type, salary, hour_rate, percent, item_rate) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+      login, hash(password), u.role, u.full_name.trim() || login, u.phone?.trim() ?? '', u.position?.trim() ?? '', type, salary, rate, percent, item)
     if (u.pin) setPin(db, id, u.pin)
   })
 }

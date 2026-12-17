@@ -1,15 +1,30 @@
 import { useState, type FormEvent } from 'react'
 import type { Batch, Ingredient, PrepType, Product, SaleType } from '../../../shared/types'
 import { factor, fmtMoney, fmtQty, fmtSold, INPUT_UNITS, toBase, type InputUnit } from '../../../shared/units'
+import { ProductPic } from '../menuPhotos'
 import { api, Field, Input, Modal, money, Num, num, Table, Tabs, useAction, useData, useUi } from '../ui'
 
 const PREP: Record<PrepType, string> = { oldindan: 'Oldindan pishiriladi', buyurtmada: 'Buyurtma paytida tayyorlanadi' }
 const SUGGESTED = ['san-sebastyan', 'kruassan', 'pirojniy', 'napoleon', 'chizkeyk', 'medovik', 'kofe']
 const OTHER = 'Boshqa'
 
+/** Rasmni kvadrat 128 px JPEG ga kichraytiradi (bazada ~5-10 KB) */
+async function shrink(file: File): Promise<string> {
+  const bmp = await createImageBitmap(file)
+  const side = Math.min(bmp.width, bmp.height)
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, 128, 128)
+  ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 128, 128)
+  return c.toDataURL('image/jpeg', 0.82)
+}
+
 export function Products() {
   const [tab, setTab] = useState<'list' | 'journal'>('list')
   const [products] = useData<Product[]>([], 'products.list')
+  const [showPics, reloadPics] = useData(true, 'pos.showPics')
   const [editing, setEditing] = useState<{ product?: Product } | null>(null)
   const [baking, setBaking] = useState<Product | null>(null)
   const { act } = useAction()
@@ -20,6 +35,8 @@ export function Products() {
       <header className="page">
         <h1>Maxsulotlar</h1>
         <Tabs value={tab} onChange={setTab} tabs={[['list', 'Maxsulotlar'], ['journal', 'Pishirilganlar jurnali']]} />
+        <button className={showPics ? 'on' : ''} aria-pressed={showPics} title="Kassada mahsulot rasmini ko'rsatish"
+          onClick={() => api('products.showPics', !showPics).then(reloadPics)}>Rasm: {showPics ? 'yoqilgan' : "o'chirilgan"}</button>
         <button className="primary" onClick={() => setEditing({})}>+ Maxsulot qo'shish</button>
       </header>
       {tab === 'journal' ? <Journal /> : (
@@ -65,6 +82,7 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
   const [prep, setPrep] = useState<PrepType>(product?.prep_type ?? 'oldindan')
   const [yieldQty, setYield] = useState(product ? String(product.recipe_yield) : '1')
   const [shelf, setShelf] = useState(product?.shelf_days ? String(product.shelf_days) : '')
+  const [image, setImage] = useState<string | null>(product?.image ?? null)
   const [rows, setRows] = useState<Row[]>(product?.items.map((i) => ({ id: i.ingredient_id, qty: String(i.qty), unit: i.unit! })) ?? [])
   const { act, busy } = useAction()
 
@@ -81,7 +99,7 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
     const ok = await act(() => api('products.save', {
       id: product?.id, name, price: money(price), sale_type: saleType, prep_type: prep,
       recipe_yield: Math.round(num(yieldQty)),
-      shelf_days: prep === 'oldindan' ? Math.round(num(shelf || '0')) : 0,
+      shelf_days: prep === 'oldindan' ? Math.round(num(shelf || '0')) : 0, image,
       items: rows.map((r) => ({ ingredient_id: r.id, qty: toBase(num(r.qty), r.unit) }))
     }), 'Mahsulot saqlandi')
     if (ok) onClose()
@@ -124,6 +142,21 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
           <Field label={saleType === 'vazn' ? 'Retseptdan chiqadi (gramm)' : 'Retseptdan chiqadi (dona)'}><Num value={yieldQty} onValue={setYield} required /></Field>
           {prep === 'oldindan' && <Field label="Yaroqlilik muddati (kun), bo'sh bo'lsa cheklanmagan"><Num value={shelf} onValue={setShelf} /></Field>}
         </div>
+
+        <Field label="Rasm (nomiga qarab avtomatik, xohlasangiz o‘z rasmingiz)">
+          <div className="pic-field">
+            <ProductPic name={name} image={image} />
+            <label>
+              {image ? 'Almashtirish' : 'O‘z rasmim'}
+              <input type="file" accept="image/*" hidden onChange={async (e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) try { setImage(await shrink(f)) } catch { alert("Rasmni o'qib bo'lmadi") }
+              }} />
+            </label>
+            {image && <button type="button" onClick={() => setImage(null)}>Olib tashlash</button>}
+          </div>
+        </Field>
 
         <h3>Retsept</h3>
         {!ingredients.length && <p className="muted">Omborda xomashyo yo'q. Avval Ombor bo'limida kiriting.</p>}

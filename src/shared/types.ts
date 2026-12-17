@@ -6,13 +6,25 @@ export type PrepType = 'oldindan' | 'buyurtmada'
 export type PayMethod = 'naqd' | 'karta'
 export type Payment = PayMethod | 'nasiya' | 'aralash'
 
-export interface User { id: number; login: string; full_name: string; role: Role; active: number; phone: string; position: string; salary: number }
+export type PayType = 'oylik' | 'soat' | 'foiz' | 'dona'
+export interface User { id: number; login: string; full_name: string; role: Role; active: number; phone: string; position: string; salary: number; pay_type: PayType; hour_rate: number; percent: number; item_rate: number }
 
-export interface UserInput { login: string; password: string; full_name: string; role: Role; phone?: string; position?: string; salary?: number; pin?: string }
+export interface UserInput { login: string; password: string; full_name: string; role: Role; phone?: string; position?: string; salary?: number; pin?: string; pay_type?: PayType; hour_rate?: number; percent?: number; item_rate?: number }
 
 /** Xodim va tanlangan oraliqdagi ishi. */
 export interface Staff extends User {
   orders: number; sales: number; revenue: number; days: number; minutes: number; paid: number; shortage: number; has_pin: number
+  /** Soatbay va foizli ish haqi (tanlangan oraliqda) */
+  earned: number
+}
+
+export interface PayrollDay {
+  date: string; minutes: number; sales: number; items: number; revenue: number; earned: number
+  visits: { from: string; to: string | null; lost: boolean; minutes: number; earned: number }[]
+}
+export interface PayrollRow {
+  user_id: number; full_name: string; pay_type: PayType; salary: number; hour_rate: number; percent: number; item_rate: number
+  minutes: number; items: number; revenue: number; earned: number; paid: number; days: PayrollDay[]
 }
 
 export interface AuthState { needsSetup: boolean; user: User | null }
@@ -31,14 +43,14 @@ export interface RecipeItem { ingredient_id: number; qty: number; name?: string;
 
 export interface Product {
   id: number; name: string; price: number; sale_type: SaleType; prep_type: PrepType; recipe_yield: number
-  items: RecipeItem[]; unit_cost: number; profit: number; stock: number; shelf_days: number
+  items: RecipeItem[]; unit_cost: number; profit: number; stock: number; shelf_days: number; image: string | null
 }
 
 export interface ProductInput {
-  id?: number; name: string; price: number; sale_type: SaleType; prep_type: PrepType; recipe_yield: number; items: RecipeItem[]; shelf_days?: number
+  id?: number; name: string; price: number; sale_type: SaleType; prep_type: PrepType; recipe_yield: number; items: RecipeItem[]; shelf_days?: number; image?: string | null
 }
 
-export interface CatalogItem { id: number; name: string; price: number; sale_type: SaleType; prep_type: PrepType; stock: number; expired: number }
+export interface CatalogItem { id: number; name: string; price: number; sale_type: SaleType; prep_type: PrepType; stock: number; expired: number; image: string | null }
 
 export interface Batch {
   id: number; product_id: number; product_name: string; sale_type: SaleType; qty: number; remaining_qty: number
@@ -51,8 +63,12 @@ export interface DebtInput {
   first_name: string; last_name: string; phone: string; advance: number; advance_method: PayMethod; due_date: string
 }
 
+export type SaleKind = 'zal' | 'yetkazish'
+
 export interface SaleInput {
   lines: CartLine[]; payment: Payment; debt?: DebtInput; discount?: number
+  /** Sotuv turi: zal (standart, o'zi xizmat qiladi) yoki yetkazish */
+  kind?: SaleKind; phone?: string; address?: string; fee?: number
   /** Aralash to'lovda kartadan olinadigan qism */
   card?: number
 }
@@ -63,6 +79,7 @@ export interface Sale {
   id: number; total: number; paid: number; payment: Payment; created_at: string; cancelled_at: string | null
   user_name: string; items: SaleItem[]; customer: string | null; due_date: string | null
   discount: number; card_amount: number
+  kind: SaleKind; phone: string; address: string; delivery_fee: number
 }
 
 export interface Debt {
@@ -110,7 +127,13 @@ export interface Writeoff {
   reason: string; created_at: string; user_name: string; cancelled_at: string | null
 }
 
-export interface CashEntry { id: number; direction: 'kirim' | 'chiqim'; amount: number; method: PayMethod; source: string; note: string; created_at: string }
+export interface CashEntry { id: number; direction: 'kirim' | 'chiqim'; amount: number; method: PayMethod; source: string; note: string; created_at: string; cancelled_at: string | null
+  category: string; supplier_id: number | null; supplier_name?: string | null
+  /** Faqat tarixda: shu hisobdagi (naqd/karta) qoldiq, qo'lda yozuvni kim kiritgani va necha marta tahrirlangani */
+  account_balance?: number; user_name?: string | null; edits?: number
+  ref: '' | 'debt' | 'loan' | 'newloan' | 'person'; ref_id: number | null; party: string }
+
+export interface CashChange { id: number; action: 'qoshildi' | 'tahrirlandi' | 'bekor'; before: string; after: string; created_at: string; user_name: string | null }
 
 export interface Journal {
   entries: CashEntry[]; periods: { period: string; income: number; outcome: number }[]
@@ -157,7 +180,71 @@ export interface CustomerEvent { date: string; kind: string; amount: number; inf
 export interface Attendance { id: number; user_name: string; came_at: string; left_at: string | null }
 
 export interface PurchaseInput {
-  name: string; qty: number; unit: InputUnit; price: number; priceMode: 'unit' | 'total'; min?: number; method: PayMethod
+  name: string; qty: number; unit: InputUnit; price: number; priceMode: 'unit' | 'total'; min?: number; method: PayMethod | 'nasiya'; supplier_id?: number | null
+}
+
+export type CashCategory = 'qarzdor' | 'boshlangich' | 'taminotchi' | 'ijara' | 'kommunal' | 'oylik' | 'boshqa'
+
+export interface CashInput {
+  direction: 'kirim' | 'chiqim'; amount: number; method: PayMethod; note: string
+  category?: CashCategory; supplier_id?: number | null
+  /** Qarzdorlar turi uchun: 'debt:5' (mijoz qarzi), 'loan:3' (pul qarzi) yoki 'new' (yangi qarz, ismi debtor_name) */
+  debtor?: string; debtor_name?: string
+  /** 'YYYY-MM-DDTHH:MM'; bo'sh bo'lsa hozirgi vaqt */
+  at?: string
+}
+
+/** Kirim-chiqim tepasidagi hisoblar. Barchasi hozirgi holat (davrga bog'liq emas). */
+export interface MoneySummary {
+  cash: number; card: number; balance: number
+  /** Biz qarzmiz */
+  supplierDebt: number; loansTaken: number
+  /** Bizga qarz */
+  customerDebt: number; loansGiven: number
+  /** Qarzdorlar bo'limidagi mahsulot qarzi */
+  goodsGiven: number; goodsTaken: number
+  suppliers: Supplier[]
+}
+
+/** Saqlashda `name` — ism; ro'yxatda `name` — ism va familiya birga. `products` — vergul bilan. */
+export interface SupplierInput { id?: number; name: string; phone: string; note: string; last_name?: string; address?: string; products?: string }
+export interface Supplier {
+  id: number; name: string; phone: string; note: string; last_name: string; address: string; products: string
+  bought: number; credit: number; paid: number; debt: number; last_purchase: string | null
+  /** Kirim-chiqimda ta'minotchidan olingan va unga berilgan pul */
+  received: number; given: number
+}
+export interface LastPurchase { id: number; qty: number; total_cost: number; method: PayMethod | 'nasiya'; supplier_id: number | null; created_at: string }
+export interface PurchaseRow {
+  id: number; created_at: string; name: string; unit: BaseUnit; qty: number; total_cost: number; method: string
+  supplier_name: string | null; user_name: string | null; cancelled_at: string | null
+}
+export interface SupplierPurchase { id: number; created_at: string; name: string; unit: BaseUnit; qty: number; total_cost: number; method: string }
+export interface SupplierPayment { id: number; amount: number; method: PayMethod; created_at: string; cancelled_at: string | null; user_name: string }
+export interface SupplierHistory { purchases: SupplierPurchase[]; payments: SupplierPayment[]; money: CashEntry[] }
+
+export interface LoanInput { direction: 'berdik' | 'oldik'; name: string; phone: string; amount: number; method: PayMethod; note: string; due_date: string }
+export interface Loan extends LoanInput { id: number; paid: number; remaining: number; created_at: string; user_name: string | null }
+export interface LoanPayment { id: number; amount: number; method: PayMethod; created_at: string; cancelled_at: string | null; user_name: string }
+
+export interface DebtorInput { id?: number; first_name: string; last_name: string; phone: string; address: string; note: string }
+export interface Debtor extends DebtorInput {
+  id: number
+  /** Mahsulot qarzi (to'lovlar ayirilgan) va Kassadagi nasiya */
+  goods_given: number; goods_taken: number; sales_debt: number
+  they_owe: number; we_owe: number
+  /** Oldin qarz bo'lgan va hozir to'liq yopilgan */
+  settled: boolean
+}
+export interface DebtorItem { name: string; base: BaseUnit; qty: number; unit: InputUnit; price: number; total: number }
+export interface DebtorOp {
+  id: number; kind: 'berdik' | 'oldik' | 'tolov_kirim' | 'tolov_chiqim'; amount: number; method: string; note: string
+  created_at: string; user_name: string | null; items: DebtorItem[]; cancelled_at: string | null
+}
+export interface DebtorDetail { ops: DebtorOp[]; debts: (Debt & { payments: DebtPayment[] })[] }
+export interface DebtorOpInput {
+  debtor_id: number; kind: 'berdik' | 'oldik'; note: string; at?: string
+  items: { name: string; qty: number; unit: InputUnit; price: number }[]
 }
 
 export const CATALOG = ['shakar', 'un', "yog'", 'sut', 'tuxum', 'tuz', "go'sht", 'pirpirava', 'falga']

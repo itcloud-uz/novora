@@ -19,8 +19,10 @@ export function receiptHtml(sale: Sale, s: Settings): string {
   </style></head><body>
     <h1>${esc(s.shop_name)}</h1>
     <div class="c">Chek №${sale.id}</div><div class="c">${sale.created_at}</div>
-    <div>Kassir: ${esc(sale.user_name ?? '')}</div><hr>
+    <div>Kassir: ${esc(sale.user_name ?? '')}</div>
+    ${sale.kind !== 'zal' ? `<div class="big">Yetkazish</div>${sale.phone ? `<div>Tel: ${esc(sale.phone)}</div>` : ''}${sale.address ? `<div>${esc(sale.address)}</div>` : ''}` : ''}<hr>
     ${items}<hr>
+    ${sale.delivery_fee ? row('Yetkazish', fmtMoney(sale.delivery_fee)) : ''}
     ${sale.discount ? row('Chegirma', '−' + fmtMoney(sale.discount)) : ''}
     ${row('JAMI', fmtMoney(sale.total), 'big')}
     ${row("To'lov", PAYMENT[sale.payment])}

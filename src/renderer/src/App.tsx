@@ -7,20 +7,22 @@ import { Pos } from './pages/Pos'
 import { Products } from './pages/Products'
 import { Stock } from './pages/Stock'
 import { Finance } from './pages/Finance'
-import { Debts } from './pages/Debts'
 import { StaffPage } from './pages/Staff'
+import { Suppliers } from './pages/Suppliers'
+import { CashPage } from './pages/CashFlow'
 
 const PAGES = [
   { id: 'dashboard', title: 'Dashboard', roles: ['admin'], view: Dashboard },
   { id: 'pos', title: 'Kassa', roles: ['admin', 'cashier'], view: Pos },
   { id: 'products', title: 'Maxsulotlar', roles: ['admin'], view: Products },
   { id: 'stock', title: 'Ombor', roles: ['admin'], view: Stock },
+  { id: 'suppliers', title: "Ta'minotchilar", roles: ['admin'], view: Suppliers },
+  { id: 'cash', title: 'Kassa', roles: ['admin'], view: CashPage },
   { id: 'finance', title: 'Moliya', roles: ['admin'], view: Finance },
-  { id: 'debts', title: 'Qarzdorlik', roles: ['admin', 'cashier'], view: Debts },
   { id: 'staff', title: 'Xodimlar', roles: ['admin'], view: StaffPage }
 ] as const
 
-// Exe — xodimlarning kundalik ishi; qolgan bo'limlar saytda (zakazlar Moliya, smena Xodimlar ichida)
+// Exe — xodimlarning kundalik ishi; qolgan bo'limlar saytda (zakazlar Moliya, kassirlar hisobi Moliya ichida)
 const DESKTOP = ['pos']
 const AVAILABLE = PAGES.filter((p) => (isDesktop ? DESKTOP.includes(p.id) : p.id !== 'pos'))
 
@@ -162,11 +164,29 @@ function EndWork({ userId, onClose, onDone }: { userId: number; onClose: () => v
 
 function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
   const pages = AVAILABLE.filter((p) => (p.roles as readonly Role[]).includes(user.role))
-  const [page, setPage] = useState<string>(pages[0].id)
+  const [page, setPage] = useState<string>(pages[0]?.id ?? '')
   const current = pages.find((p) => p.id === page) ?? pages[0]
   const [ending, setEnding] = useState(false)
-  const View = current.view
+  // Qarz eslatmasi bosilganda Moliya → Qarzdorlik ochiladi; son oshsa sahifa qayta ochiladi
+  const [toDebts, setToDebts] = useState(0)
+  const open = (id: string) => {
+    setToDebts(id === 'debts' ? toDebts + 1 : 0)
+    setPage(id === 'debts' ? 'finance' : id)
+  }
   const title = user.position || (user.role === 'admin' ? 'Admin' : 'Xodim')
+  // Saytda xodim uchun bo'lim yo'q: u faqat Kassada ishlaydi
+  if (!current) {
+    return (
+      <div className="login">
+        <div className="pinpad">
+          <h1>NOVORA</h1>
+          <p className="muted">Xodimlar Kassa oynasida ishlaydi.</p>
+          <button onClick={onLogout}>Chiqish</button>
+        </div>
+      </div>
+    )
+  }
+  const View = current.view
   // Kassada bitta sahifa: yon menyu o'rniga ingichka yuqori panel
   if (isDesktop) {
     return (
@@ -176,10 +196,12 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
           {user.role === 'cashier'
             ? <button className="primary" onClick={() => setEnding(true)}>Ishni tugatish</button>
             : <button onClick={onLogout}>Chiqish</button>}
+          {/* Sahifaning tepa qatordagi tugmalari (Kassada: Chegirma) */}
+          <div id="kbar-slot" />
           <span className="kuser"><b>{user.full_name}</b> · {title}</span>
         </header>
         <main>
-          <Alerts role={user.role} onOpen={setPage} />
+          <Alerts role={user.role} onOpen={open} />
           <View user={user} />
         </main>
         {ending && <EndWork userId={user.id} onClose={() => setEnding(false)} onDone={onLogout} />}
@@ -191,7 +213,7 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
       <nav>
         <div className="brand">NOVORA</div>
         {pages.map((p) => (
-          <button key={p.id} className={p.id === current.id ? 'on' : ''} onClick={() => setPage(p.id)}>
+          <button key={p.id} className={p.id === current.id ? 'on' : ''} onClick={() => open(p.id)}>
             {p.title}
           </button>
         ))}
@@ -200,8 +222,8 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
         <button onClick={onLogout}>Chiqish</button>
       </nav>
       <main>
-        <Alerts role={user.role} onOpen={setPage} />
-        <View user={user} />
+        <Alerts role={user.role} onOpen={open} />
+        <View key={`${current.id}-${toDebts}`} user={user} startDebts={toDebts > 0} />
       </main>
     </div>
   )
@@ -212,7 +234,7 @@ function Alerts({ role, onOpen }: { role: Role; onOpen: (page: string) => void }
   return (
     <div className="alerts">
       {role === 'admin' && !isDesktop && <LowStock onOpen={() => onOpen('stock')} />}
-      {!isDesktop && <DueDebts onOpen={() => onOpen('debts')} />}
+      {role === 'admin' && !isDesktop && <DueDebts onOpen={() => onOpen('debts')} />}
       <DueWork role={role} onOpen={onOpen} />
     </div>
   )
