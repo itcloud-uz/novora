@@ -78,7 +78,7 @@ function beep() {
 
 function Board({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [orders] = useData<KitchenOrder[]>([], 'kitchen.orders')
-  const { changed } = useUi()
+  const { changed, confirm } = useUi()
   const { act, busy } = useAction()
   const seen = useRef<Set<number> | null>(null)
   const [view, setView] = useState<'orders' | 'bake'>('orders')
@@ -95,7 +95,10 @@ function Board({ user, onLogout }: { user: User; onLogout: () => void }) {
     if (orders.length || seen.current) seen.current = ids
   }, [orders])
 
-  const move = (o: KitchenOrder) => {
+  const move = async (o: KitchenOrder) => {
+    // Omborda yetmasa ogohlantiriladi, xodim baribir davom ettira oladi
+    if (o.status === 'tayyorlanmoqda' && o.shortage.length &&
+      !(await confirm(`Omborda yetmayapti:\n${o.shortage.join('\n')}\n\nBaribir tayyor deb belgilansinmi?`))) return
     const name = o.status === 'yangi' ? 'kitchen.start' : o.status === 'tayyorlanmoqda' ? 'kitchen.ready' : 'kitchen.reopen'
     return act(() => api(name, o.id))
   }
@@ -127,6 +130,9 @@ function Board({ user, onLogout }: { user: User; onLogout: () => void }) {
                   </div>
                   <ul>{o.items.map((i) => <li key={i.name}><b>{i.name}</b> <span>{fmtSold(i.qty, i.sale_type)}</span></li>)}</ul>
                   {o.note && <p className="knote">{o.note}</p>}
+                  {o.status !== 'tayyor' && o.shortage.length > 0 && (
+                    <p className="kwarn"><b>Omborda yetmayapti</b>{o.shortage.map((s) => <span key={s}>{s}</span>)}</p>
+                  )}
                   <button className={o.status === 'tayyor' ? '' : 'primary big'} disabled={busy} onClick={() => move(o)}>
                     {o.status === 'yangi' ? 'Boshlash' : o.status === 'tayyorlanmoqda' ? 'Tayyor' : 'Qaytarish'}
                   </button>

@@ -515,6 +515,17 @@ describe('oshxona paneli', () => {
     expect(fin.kitchenOrders(db)).toHaveLength(0)
   })
 
+  it('oshxona: omborda yetmasa buyurtmada ogohlantirish chiqadi', () => {
+    const san = prod('san-sebastyan')
+    expect(san.stock).toBe(0)
+    fin.createOrder(db, { customer_name: 'Vali', phone: '901112233', ready_date: today(), advance: 0, method: 'naqd', lines: [{ productId: san.id, qty: 1 }] }, U)
+    const [o] = fin.kitchenOrders(db)
+    expect(o.shortage).toHaveLength(1)
+    expect(o.shortage[0]).toMatch(/san-sebastyan: tayyor qoldiq/)
+    products.bake(db, san.id, 1, U)
+    expect(fin.kitchenOrders(db)[0].shortage).toEqual([])
+  })
+
   it('oshxona: pishiriladigan mahsulotlar narxsiz, pishirildi qoldiqqa qo\'shiladi', async () => {
     auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321' })
     const call = createApi({ db: () => db } as Host)

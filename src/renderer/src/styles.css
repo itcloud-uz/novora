@@ -380,3 +380,4 @@ header.page > button.on { border-color: var(--accent); background: #f6ece6 }
 
 .order-note { margin: 0; padding: 6px 10px; background: var(--warn-bg); color: var(--warn); border-radius: 8px; font-size: 13px; white-space: pre-wrap }
 .order-card .order-note { font-size: 13px }
+.kwarn { margin: 0; padding: 8px 10px; background: var(--bad-bg); color: var(--bad); border-radius: 8px; display: flex; flex-direction: column; gap: 2px; font-size: 14px }

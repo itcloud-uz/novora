@@ -1,8 +1,9 @@
 import { all, check, get, isCount, isDate, now, run, tx, type DB } from '../db'
-import { takeFromBatches } from './products'
+import { recipeNeeds, takeFromBatches } from './products'
 import { buildLines, recordSale } from './sales'
-import { consume, lowStock, restore } from './stock'
+import { consume, lowStock, restore, shortages } from './stock'
 import { listDebts } from './debts'
+import { fmtSold } from '../../shared/units'
 import type {
   CancelledOrder, CashEntry, Dashboard, DebtInput, Expense, ExpenseInput, Journal, KitchenOrder, Order, OrderInput, Payment, Writeoff, WriteoffInput
 } from '../../shared/types'
@@ -71,6 +72,22 @@ export function reopenOrder(db: DB, id: number): void {
   run(db, "UPDATE orders SET status = 'tayyorlanmoqda' WHERE id = ?", id)
 }
 
+/** Zakaz mahsulotlari uchun omborda nima yetmasligini aytadi (to'lov paytidagi qoidalar bilan bir xil). */
+export function orderShortage(db: DB, items: { product_id: number; name: string; sale_type: Order['items'][number]['sale_type']; qty: number }[]): string[] {
+  const needs = new Map<number, number>()
+  const out: string[] = []
+  for (const i of items) {
+    const p = get<{ prep_type: string }>(db, 'SELECT prep_type FROM products WHERE id = ?', i.product_id)
+    if (!p) continue
+    if (p.prep_type === 'buyurtmada') recipeNeeds(db, i.product_id, i.qty, needs)
+    else {
+      const { stock } = get<{ stock: number }>(db, 'SELECT COALESCE(SUM(remaining_qty),0) AS stock FROM batches WHERE product_id = ?', i.product_id)!
+      if (stock < i.qty) out.push(`${i.name}: tayyor qoldiq ${fmtSold(stock, i.sale_type)}, kerak ${fmtSold(i.qty, i.sale_type)}`)
+    }
+  }
+  return [...out, ...shortages(db, needs)]
+}
+
 /** Oshxona ekrani: ochiq zakazlar, narxsiz. */
 export function kitchenOrders(db: DB): KitchenOrder[] {
   return listOrders(db)
@@ -78,7 +95,7 @@ export function kitchenOrders(db: DB): KitchenOrder[] {
     .sort((a, b) => (a.ready_date + a.ready_time).localeCompare(b.ready_date + b.ready_time) || a.id - b.id)
     .map((o) => ({
       id: o.id, customer_name: o.customer_name, ready_date: o.ready_date, ready_time: o.ready_time, note: o.note, created_at: o.created_at,
-      status: o.status as KitchenOrder['status'], items: o.items.map((i) => ({ name: i.name, sale_type: i.sale_type, qty: i.qty }))
+      status: o.status as KitchenOrder['status'], shortage: orderShortage(db, o.items), items: o.items.map((i) => ({ name: i.name, sale_type: i.sale_type, qty: i.qty }))
     }))
 }
 

@@ -117,6 +117,8 @@ export interface KitchenProduct { id: number; name: string; sale_type: SaleType;
 export interface KitchenOrder {
   id: number; customer_name: string; ready_date: string; ready_time: string; note: string; created_at: string
   status: 'yangi' | 'tayyorlanmoqda' | 'tayyor'
+  /** Omborda yetmayotgan narsalar (bo'sh bo'lsa hammasi yetarli) */
+  shortage: string[]
   items: { name: string; sale_type: SaleType; qty: number }[]
 }
 
