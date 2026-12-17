@@ -18,7 +18,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - `src/main/services/*`: auth, shifts, sales, stock, finance, debts, reports, sms, products.
 - `src/main/index.ts` (oyna, zaxira, server), `web.ts`, `tray.ts` (oyna yopilsa trayga tushadi, sayt ishlashda davom etadi), `jobs.ts`, `receipt.ts`.
 - `src/renderer/src/App.tsx`: menyu, Login/PinPad, Kassa qobig'i (`isDesktop` bo'yicha). `pages/*`: sahifalar. `ui.tsx`: umumiy komponentlar.
-- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 48 ta test.
+- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 50 ta test.
 
 ## Qoidalar (qaror qilingan)
 - **Rollar:** `admin` va `cashier` (ekranda «Xodim»). Admin: login+parol, kassaga «Admin kirishi» orqali kiradi. Xodim: faqat PIN (har xodimda noyob; 5 xato = 60 soniya bloklanadi). Xodim yaratilganda login/parol so'ralmaydi (tasodifiy qo'yiladi).
@@ -35,13 +35,14 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - **Mahsulot rasmi:** nomga qarab tayyor surat (`renderer/src/menuPhotos.tsx`, `assets/menu/*.jpg`), topilmasa emoji (`shared/emoji.ts`); mahsulotga o'z rasmini ham yuklash mumkin (`products.image`, 128 px JPEG). Kassada ko'rsatish Maxsulotlar bo'limidagi «Rasm» tugmasi bilan (`settings.show_pics`). Admin sayti `out/renderer` dagi tayyor build'dan beriladi: dev rejimda saytni yangilash uchun `npx electron-vite build` kerak.
 - **Yetkazish:** savat sarlavhasidagi «Yetkazish» tugmasi (telefon, manzil, haq; haq jamiga qo'shiladi, `sales.kind/contact_phone/address/delivery_fee`).
 - **Kassada «Buyurtma»** (Sotuv | Cheklar | Buyurtma tabi): savatdagi mahsulotlar telefon bilan to'lovsiz zakaz qilib saqlanadi (`orders.create`, avans 0), alohida bo'limda ro'yxat, ustiga bosilsa to'lov (`OrderPay.tsx`), «Atmen» bekor qiladi (xodim ham). Tayyor qoldiq buyurtmada band qilinmaydi, to'lov paytida tekshiriladi.
+- **Oshxona paneli** (`http://localhost:3000/oshxona`, `pages/Kitchen.tsx`): alohida sahifa, xodim PIN bilan kiradi (`kitchen.pin`, `X-Panel: kitchen` sarlavhasi va alohida `novora_k` cookie), faqat `kitchen.*` amallari. Zakaz holatlari: yangi → tayyorlanmoqda → tayyor → topshirildi. Narx va telefon oshxonaga ko'rsatilmaydi.
 - SMS (Eskiz) mavzusi **keyinga surilgan**, kodi bor, sinalmagan.
 
 ## Buyruqlar
 ```powershell
 npm install
 npx tsc --noEmit            # tur tekshiruvi
-npx vitest run              # 48 ta test
+npx vitest run              # 50 ta test
 npm run dev                 # ishlab chiqish
 $env:CSC_IDENTITY_AUTO_DISCOVERY='false'; npm run dist   # release\NOVORA-Setup-X.Y.Z.exe va release\win-unpacked\NOVORA.exe
 ```

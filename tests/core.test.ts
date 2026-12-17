@@ -479,6 +479,45 @@ describe('qarzdorlar (mahsulot qarzi)', () => {
   })
 })
 
+describe('oshxona paneli', () => {
+  const order = () => fin.createOrder(db, { customer_name: 'Vali', phone: '901112233', ready_date: today(), ready_time: '14:30', advance: 0, method: 'naqd',
+    lines: [{ productId: prod('kofe').id, qty: 2 }] }, U)
+
+  it('holatlar: yangi, tayyorlanmoqda, tayyor, topshirildi (narxsiz ro\'yxat)', () => {
+    order()
+    const [o] = fin.kitchenOrders(db)
+    expect(o).toMatchObject({ status: 'yangi', ready_time: '14:30', items: [{ name: 'kofe', qty: 2 }] })
+    expect(o).not.toHaveProperty('phone')
+    expect(o).not.toHaveProperty('total')
+    fin.startOrder(db, o.id)
+    fin.readyOrder(db, o.id)
+    expect(fin.kitchenOrders(db)[0].status).toBe('tayyor')
+    fin.reopenOrder(db, o.id)
+    expect(fin.kitchenOrders(db)[0].status).toBe('tayyorlanmoqda')
+    expect(() => fin.reopenOrder(db, o.id)).toThrow(/tayyor holatda emas/)
+    fin.readyOrder(db, o.id)
+    // Tayyor zakazni kassada to'lab topshirish mumkin
+    fin.deliverOrder(db, o.id, 'naqd', U)
+    expect(fin.kitchenOrders(db)).toHaveLength(0)
+  })
+
+  it('PIN bilan kirgan oshxona xodimi faqat oshxona amallarini bajaradi', async () => {
+    auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321' })
+    const call = createApi({ db: () => db } as Host)
+    const kitchen = { user: null, kitchen: true }
+    await expect(call({ user: null }, 'kitchen.pin', ['4321'])).rejects.toThrow(/oshxona paneliga/)
+    await expect(call(kitchen, 'kitchen.pin', ['0000'])).rejects.toThrow()
+    await call(kitchen, 'kitchen.pin', ['4321'])
+    order()
+    const list = (await call(kitchen, 'kitchen.orders', [])) as { id: number }[]
+    await call(kitchen, 'kitchen.start', [list[0].id])
+    await expect(call(kitchen, 'pos.sell', [{ lines: [], payment: 'naqd' }])).rejects.toThrow(/ruxsat yo'q/)
+    await expect(call(kitchen, 'orders.list', [])).rejects.toThrow(/ruxsat yo'q/)
+    await call(kitchen, 'auth.logout', [])
+    await expect(call(kitchen, 'kitchen.orders', [])).rejects.toThrow(/tizimga kiring/)
+  })
+})
+
 describe('telefondan kirish cheklovi', () => {
   it("sozlama, tiklash va birinchi sozlash faqat asosiy kompyuterda", async () => {
     const call = createApi({ db: () => db } as Host)

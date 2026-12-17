@@ -20,6 +20,10 @@ export interface Session {
   desktop?: boolean
   /** Boshqa qurilmadan (telefon) ulangan brauzer */
   remote?: boolean
+  /** Oshxona sahifasi so'rovi (X-Panel: kitchen) */
+  kitchen?: boolean
+  /** PIN bilan oshxona paneliga kirgan seans: faqat oshxona amallari */
+  kitchenOnly?: boolean
 }
 
 /** Fayl, printer kabi Electron'ga bog'liq amallar. */
@@ -73,7 +77,12 @@ export function createApi(host: Host) {
       onlyLocal(s)
       auth.recover(db(), login, code, password)
     },
-    'auth.logout': (s) => { s.user = null }
+    'kitchen.pin': (s, pin: string) => {
+      check(s.kitchen, "PIN bilan bu yerda faqat oshxona paneliga kiriladi")
+      s.kitchenOnly = true
+      try { return (s.user = auth.pinLogin(db(), String(pin))) } catch (e) { s.kitchenOnly = false; throw e }
+    },
+    'auth.logout': (s) => { s.user = null; s.kitchenOnly = false }
   }
 
   const guarded: Record<string, Entry> = {
@@ -188,6 +197,10 @@ export function createApi(host: Host) {
     'orders.create': staff((me, o) => fin.createOrder(db(), o, me.id)),
     'orders.start': staff((_, id) => fin.startOrder(db(), id)),
     'orders.deliver': staff((me, id, payment, debt) => fin.deliverOrder(db(), id, payment, me.id, debt)),
+    'kitchen.orders': staff(() => fin.kitchenOrders(db())),
+    'kitchen.start': staff((_, id) => fin.startOrder(db(), id)),
+    'kitchen.ready': staff((_, id) => fin.readyOrder(db(), id)),
+    'kitchen.reopen': staff((_, id) => fin.reopenOrder(db(), id)),
     'orders.cancel': staff((_, id) => fin.cancelOrder(db(), id)),
     'expenses.list': admin((_, from, to) => fin.listExpenses(db(), from, to)),
     'expenses.add': admin((me, e) => fin.addExpense(db(), e, me.id)),
@@ -202,6 +215,8 @@ export function createApi(host: Host) {
   return async function call(session: Session, name: string, args: unknown[]): Promise<unknown> {
     if (Object.hasOwn(open, name)) return open[name](session, ...args)
     check(Object.hasOwn(guarded, name), `Noma'lum amal: ${name}`)
+    // Oshxona paneliga PIN bilan kirgan xodim boshqa amallarni bajara olmaydi
+    check(!session.kitchenOnly || name.startsWith('kitchen.'), "Bu amal uchun ruxsat yo'q")
     // O'chirilgan foydalanuvchining ochiq seansi ham yopiladi
     const user = session.user && auth.listUsers(db()).find((u) => u.id === session.user!.id && u.active)
     check(user, 'Avval tizimga kiring')

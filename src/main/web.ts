@@ -69,8 +69,12 @@ export function startWeb(o: WebOptions): Server {
     }
 
     const path = new URL(req.url ?? '/', `http://${host}`).pathname
-    const token = /(?:^|;\s*)novora=([a-f0-9]{48})/.exec(req.headers.cookie ?? '')?.[1]
+    // Oshxona sahifasi alohida seans (cookie) bilan ishlaydi: admin saytidagi seansga tegmaydi
+    const kitchen = req.headers['x-panel'] === 'kitchen'
+    const cookie = kitchen ? 'novora_k' : 'novora'
+    const token = new RegExp(`(?:^|;\\s*)${cookie}=([a-f0-9]{48})`).exec(req.headers.cookie ?? '')?.[1]
     const session: Session = (token && sessions.get(token)) || { user: null }
+    session.kitchen = kitchen
     const remote = !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
     session.remote = remote
     const isAdmin = () => o.call(session, 'users.list', []).then(() => true, () => false)
@@ -83,7 +87,7 @@ export function startWeb(o: WebOptions): Server {
         if (session.user && (!token || !sessions.has(token))) {
           const fresh = randomBytes(24).toString('hex')
           sessions.set(fresh, session)
-          res.setHeader('Set-Cookie', `novora=${fresh}; HttpOnly; SameSite=Strict; Path=/`)
+          res.setHeader('Set-Cookie', `${cookie}=${fresh}; HttpOnly; SameSite=Strict; Path=/`)
         }
         if (!session.user && token) sessions.delete(token)
         return json(res, 200, { ok: true, data })
@@ -117,7 +121,8 @@ export function startWeb(o: WebOptions): Server {
     }
 
     if (req.method !== 'GET') return json(res, 405, { ok: false, error: 'Noto\'g\'ri so\'rov' })
-    const file = resolve(root, `.${path === '/' ? '/index.html' : path}`)
+    if (path === '/oshxona/') { res.writeHead(302, { Location: '/oshxona' }); return res.end() }
+    const file = resolve(root, `.${path === '/' || path === '/oshxona' ? '/index.html' : path}`)
     if (!file.startsWith(root + sep)) return json(res, 404, { ok: false, error: 'Topilmadi' })
     try {
       const data = await readFile(file)

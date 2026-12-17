@@ -9,7 +9,9 @@ export const isDesktop = !!window.api
 
 async function webCall(name: string, args: unknown[]): Promise<{ ok: boolean; data?: any; error?: string }> {
   try {
-    const res = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, args }) })
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (location.pathname.startsWith('/oshxona')) headers['X-Panel'] = 'kitchen'
+    const res = await fetch('/api', { method: 'POST', headers, body: JSON.stringify({ name, args }) })
     return await res.json()
   } catch {
     return { ok: false, error: "Server bilan aloqa yo'q. NOVORA Kassa dasturi ochiq turishi kerak." }

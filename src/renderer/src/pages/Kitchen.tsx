@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from 'react'
+import type { KitchenOrder, User } from '../../../shared/types'
+import { fmtSold } from '../../../shared/units'
+import { api, isoDate, useAction, useData, useUi } from '../ui'
+
+const COLUMNS: { status: KitchenOrder['status']; title: string }[] = [
+  { status: 'yangi', title: 'Yangi' },
+  { status: 'tayyorlanmoqda', title: 'Tayyorlanmoqda' },
+  { status: 'tayyor', title: 'Tayyor' }
+]
+
+/** Oshxona paneli: /oshxona manzilida alohida sahifa. PIN bilan kiriladi, faqat buyurtmalar ko'rinadi (narxsiz). */
+export function Kitchen() {
+  const [user, setUser] = useState<User | null | undefined>(undefined)
+  useEffect(() => { api<{ user: User | null }>('auth.state').then((s) => setUser(s.user), () => setUser(null)) }, [])
+  if (user === undefined) return null
+  if (!user) return <KitchenPin onDone={setUser} />
+  return <Board user={user} onLogout={async () => { await api('auth.logout'); setUser(null) }} />
+}
+
+function KitchenPin({ onDone }: { onDone: (u: User) => void }) {
+  const [pin, setPin] = useState('')
+  const [busy, setBusy] = useState(false)
+  const { toast } = useUi()
+  const press = async (digit: string) => {
+    if (busy || pin.length >= 4) return
+    const next = pin + digit
+    setPin(next)
+    if (next.length < 4) return
+    setBusy(true)
+    try {
+      onDone(await api<User>('kitchen.pin', next))
+    } catch (e) {
+      toast((e as Error).message, 'error')
+      setPin('')
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (/^\d$/.test(e.key)) press(e.key)
+      else if (e.key === 'Backspace') setPin((p) => p.slice(0, -1))
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  return (
+    <div className="login">
+      <div className="pinpad">
+        <h1>NOVORA Oshxona</h1>
+        <p className="muted">PIN kodingizni kiriting</p>
+        <div className="dots" aria-label={`${pin.length} ta raqam kiritildi`}>{[0, 1, 2, 3].map((i) => <i key={i} className={i < pin.length ? 'on' : ''} />)}</div>
+        <div className="keys">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} disabled={busy} onClick={() => press(d)}>{d}</button>)}
+          <span />
+          <button disabled={busy} onClick={() => press('0')}>0</button>
+          <button aria-label="O'chirish" onClick={() => setPin((p) => p.slice(0, -1))}>⌫</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Yangi buyurtma kelganda qisqa signal */
+function beep() {
+  try {
+    const ctx = new AudioContext()
+    const osc = ctx.createOscillator()
+    osc.frequency.value = 880
+    osc.connect(ctx.destination)
+    osc.start()
+    osc.stop(ctx.currentTime + 0.25)
+  } catch { /* ovoz bo'lmasa ham ishlayveradi */ }
+}
+
+function Board({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const [orders] = useData<KitchenOrder[]>([], 'kitchen.orders')
+  const { changed } = useUi()
+  const { act, busy } = useAction()
+  const seen = useRef<Set<number> | null>(null)
+
+  // Buyurtmalar o'zi yangilanib turadi
+  useEffect(() => {
+    const t = setInterval(changed, 5000)
+    return () => clearInterval(t)
+  }, [changed])
+
+  useEffect(() => {
+    const ids = new Set(orders.map((o) => o.id))
+    if (seen.current && orders.some((o) => !seen.current!.has(o.id))) beep()
+    if (orders.length || seen.current) seen.current = ids
+  }, [orders])
+
+  const move = (o: KitchenOrder) => {
+    const name = o.status === 'yangi' ? 'kitchen.start' : o.status === 'tayyorlanmoqda' ? 'kitchen.ready' : 'kitchen.reopen'
+    return act(() => api(name, o.id))
+  }
+  const late = (o: KitchenOrder) => o.status !== 'tayyor' && (o.ready_date < isoDate() ||
+    (o.ready_date === isoDate() && !!o.ready_time && o.ready_time < new Date().toTimeString().slice(0, 5)))
+
+  return (
+    <div className="kitchen">
+      <header className="kitchen-bar">
+        <b>NOVORA · Oshxona</b>
+        <span className="muted">{orders.filter((o) => o.status !== 'tayyor').length} ta buyurtma tayyorlanishi kerak</span>
+        <span className="grow" />
+        <span>{user.full_name}</span>
+        <button onClick={onLogout}>Chiqish</button>
+      </header>
+      <div className="kitchen-cols">
+        {COLUMNS.map((col) => {
+          const list = orders.filter((o) => o.status === col.status)
+          return (
+            <section key={col.status} className={`kcol ${col.status}`}>
+              <h2>{col.title} <i>{list.length}</i></h2>
+              {!list.length && <p className="muted">Hozircha yo'q</p>}
+              {list.map((o) => (
+                <article key={o.id} className="kcard">
+                  <div className="ktop">
+                    <b>№{o.id}{/^[\d\s+()-]+$/.test(o.customer_name) ? '' : ` · ${o.customer_name}`}</b>
+                    <span className={late(o) ? 'late' : ''}>{o.ready_time ? `soat ${o.ready_time}` : ''}{o.ready_date !== isoDate() ? ` · ${o.ready_date}` : ''}</span>
+                  </div>
+                  <ul>{o.items.map((i) => <li key={i.name}><b>{i.name}</b> <span>{fmtSold(i.qty, i.sale_type)}</span></li>)}</ul>
+                  {o.note && <p className="knote">{o.note}</p>}
+                  <button className={o.status === 'tayyor' ? '' : 'primary big'} disabled={busy} onClick={() => move(o)}>
+                    {o.status === 'yangi' ? 'Boshlash' : o.status === 'tayyorlanmoqda' ? 'Tayyor' : 'Qaytarish'}
+                  </button>
+                </article>
+              ))}
+            </section>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

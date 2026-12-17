@@ -340,3 +340,28 @@ header.page > button.on { border-color: var(--accent); background: #f6ece6 }
 .order-cancel:hover:not(:disabled) { opacity: 1; color: var(--bad); background: var(--bad-bg); border-color: var(--bad) }
 /* Tablar qaysi bo'limda bo'lmasin bir xil o'lchamda tursin (qidiruv maydoni balandligi) */
 .pos-tools { min-height: 47px }
+
+/* Oshxona paneli (/oshxona) */
+.kitchen { height: 100vh; display: flex; flex-direction: column }
+.kitchen-bar { display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: #2b211c; color: #f4ece6; font-size: 16px }
+.kitchen-bar .muted { color: #cdbfb4 }
+.kitchen-bar .grow { flex: 1 }
+.kitchen-bar button { background: #ffffff14; border-color: #ffffff33; color: #f4ece6; border-radius: 999px; padding: 6px 16px }
+.kitchen-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px }
+.kcol { min-height: 0; overflow: auto; background: #ebe7e2; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px }
+.kcol h2 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px }
+.kcol h2 i { font-style: normal; font-size: 13px; background: var(--surface); border-radius: 99px; padding: 1px 9px }
+.kcol.yangi h2 { color: var(--accent) }
+.kcol.tayyor h2 { color: var(--ok) }
+.kcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px }
+.kcol.yangi .kcard { border-left: 5px solid var(--accent) }
+.kcol.tayyor .kcard { border-left: 5px solid var(--ok); opacity: .85 }
+.ktop { display: flex; justify-content: space-between; gap: 8px; font-size: 16px }
+.ktop .late { color: var(--bad); font-weight: 700 }
+.kcard ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 22px }
+.kcard li { display: flex; justify-content: space-between; gap: 12px }
+.kcard li span { color: var(--muted) }
+.knote { margin: 0; padding: 8px 10px; background: var(--warn-bg); color: var(--warn); border-radius: 8px; white-space: pre-wrap }
+.kcard button { padding: 12px; font-size: 18px }
+.badge.ready { background: #dcf3e4; color: var(--ok) }
+@media (max-width: 900px) { .kitchen-cols { grid-template-columns: 1fr; overflow: auto } .kcol { overflow: visible } }

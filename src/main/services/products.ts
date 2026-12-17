@@ -71,7 +71,7 @@ export function archiveProduct(db: DB, id: number): void {
   const row = get<{ stock: number }>(db, `SELECT ${STOCK} AS stock FROM products p WHERE id = ?`, id)
   check(row && row.stock === 0, "Tayyor qoldig'i bor mahsulotni o'chirib bo'lmaydi")
   check(!get(db, `SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
-    WHERE oi.product_id = ? AND o.status IN ('yangi','tayyorlanmoqda')`, id), 'Bu mahsulot ochiq zakazda bor')
+    WHERE oi.product_id = ? AND o.status IN ('yangi','tayyorlanmoqda','tayyor')`, id), 'Bu mahsulot ochiq zakazda bor')
   run(db, 'UPDATE products SET archived = 1 WHERE id = ?', id)
 }
 

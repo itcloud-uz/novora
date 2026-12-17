@@ -19,7 +19,7 @@ export function alerts(db: DB): Alerts {
     FROM batches b JOIN products p ON p.id = b.product_id
     WHERE p.shelf_days > 0 AND b.remaining_qty > 0 AND date(b.created_at, '+' || p.shelf_days || ' days') <= ?
     GROUP BY p.id, expires ORDER BY expires`, addDays(1)).map((e) => ({ ...e, expired: e.expires <= t }))
-  const open = listOrders(db).filter((o) => o.status === 'yangi' || o.status === 'tayyorlanmoqda')
+  const open = listOrders(db).filter((o) => o.status === 'yangi' || o.status === 'tayyorlanmoqda' || o.status === 'tayyor')
   return { expiring, orders: { overdue: open.filter((o) => o.ready_date < t).length, today: open.filter((o) => o.ready_date === t).length } }
 }
 
@@ -122,7 +122,7 @@ export function dailyReport(db: DB, shop: string): string {
   if (shortage !== null) lines.push(shortage === 0 ? 'Kassa: mos keldi' : `Kassa: ${shortage < 0 ? 'kamomad' : 'ortiqcha'} ${fmtMoney(Math.abs(shortage))}`)
   if (d.low.length) lines.push('', 'Kam qolgan:', ...d.low.map((i) => `- ${i.name}: ${fmtQty(i.qty, i.unit)}`))
   if (a.expiring.length) lines.push('', 'Muddati tugayotgan:', ...a.expiring.map((e) => `- ${e.name}: ${fmtSold(e.qty, e.sale_type)} (${e.expires})`))
-  const tomorrow = listOrders(db).filter((o) => o.ready_date === addDays(1) && (o.status === 'yangi' || o.status === 'tayyorlanmoqda'))
+  const tomorrow = listOrders(db).filter((o) => o.ready_date === addDays(1) && (o.status === 'yangi' || o.status === 'tayyorlanmoqda' || o.status === 'tayyor'))
   if (tomorrow.length) lines.push('', 'Ertangi zakazlar:', ...tomorrow.map((o) => `- ${o.ready_time} ${o.customer_name}, ${o.phone}`))
   return lines.join('\n')
 }

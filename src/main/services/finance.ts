@@ -4,7 +4,7 @@ import { buildLines, recordSale } from './sales'
 import { consume, lowStock, restore } from './stock'
 import { listDebts } from './debts'
 import type {
-  CashEntry, Dashboard, DebtInput, Expense, ExpenseInput, Journal, Order, OrderInput, Payment, Writeoff, WriteoffInput
+  CashEntry, Dashboard, DebtInput, Expense, ExpenseInput, Journal, KitchenOrder, Order, OrderInput, Payment, Writeoff, WriteoffInput
 } from '../../shared/types'
 
 // ---------- Zakazlar ----------
@@ -50,13 +50,36 @@ export function orderPhoto(db: DB, id: number): string {
 
 function openOrder(db: DB, id: number): Order {
   const o = listOrders(db).find((x) => x.id === id)
-  check(o && (o.status === 'yangi' || o.status === 'tayyorlanmoqda'), 'Ochiq zakaz topilmadi')
+  check(o && (o.status === 'yangi' || o.status === 'tayyorlanmoqda' || o.status === 'tayyor'), 'Ochiq zakaz topilmadi')
   return o
 }
 
 export function startOrder(db: DB, id: number): void {
   openOrder(db, id)
   run(db, "UPDATE orders SET status = 'tayyorlanmoqda' WHERE id = ?", id)
+}
+
+export function readyOrder(db: DB, id: number): void {
+  openOrder(db, id)
+  run(db, "UPDATE orders SET status = 'tayyor' WHERE id = ?", id)
+}
+
+/** Tayyor deb belgilangan zakazni yana tayyorlanmoqdaga qaytaradi. */
+export function reopenOrder(db: DB, id: number): void {
+  const o = openOrder(db, id)
+  check(o.status === 'tayyor', 'Zakaz tayyor holatda emas')
+  run(db, "UPDATE orders SET status = 'tayyorlanmoqda' WHERE id = ?", id)
+}
+
+/** Oshxona ekrani: ochiq zakazlar, narxsiz. */
+export function kitchenOrders(db: DB): KitchenOrder[] {
+  return listOrders(db)
+    .filter((o) => o.status === 'yangi' || o.status === 'tayyorlanmoqda' || o.status === 'tayyor')
+    .sort((a, b) => (a.ready_date + a.ready_time).localeCompare(b.ready_date + b.ready_time) || a.id - b.id)
+    .map((o) => ({
+      id: o.id, customer_name: o.customer_name, ready_date: o.ready_date, ready_time: o.ready_time, note: o.note, created_at: o.created_at,
+      status: o.status as KitchenOrder['status'], items: o.items.map((i) => ({ name: i.name, sale_type: i.sale_type, qty: i.qty }))
+    }))
 }
 
 /** Topshirildi: zakaz sotuvga aylanadi, qolgan pul olinadi. */

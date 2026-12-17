@@ -104,9 +104,16 @@ export interface OrderInput {
   note?: string; ready_time?: string; address?: string; photo?: string
 }
 
+/** Oshxona ekrani uchun zakaz: narx va to'lov ma'lumotisiz. */
+export interface KitchenOrder {
+  id: number; customer_name: string; ready_date: string; ready_time: string; note: string; created_at: string
+  status: 'yangi' | 'tayyorlanmoqda' | 'tayyor'
+  items: { name: string; sale_type: SaleType; qty: number }[]
+}
+
 export interface Order {
   id: number; customer_name: string; phone: string; total: number; advance: number; ready_date: string
-  status: 'yangi' | 'tayyorlanmoqda' | 'topshirildi' | 'bekor'; created_at: string; user_name: string | null
+  status: 'yangi' | 'tayyorlanmoqda' | 'tayyor' | 'topshirildi' | 'bekor'; created_at: string; user_name: string | null
   note: string; ready_time: string; address: string; has_photo: number
   items: { product_id: number; name: string; sale_type: SaleType; qty: number; price: number }[]
 }

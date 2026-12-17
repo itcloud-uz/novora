@@ -4,7 +4,8 @@ import { fmtMoney, fmtSold } from '../../../shared/units'
 import { api, Field, Input, isoDate, Modal, useAction, useData, useUi } from '../ui'
 import { Deliver } from './OrderPay'
 
-export const isOpenOrder = (o: Order) => o.status === 'yangi' || o.status === 'tayyorlanmoqda'
+export const isOpenOrder = (o: Order) => o.status === 'yangi' || o.status === 'tayyorlanmoqda' || o.status === 'tayyor'
+const STATE: Record<string, string> = { yangi: 'Yangi', tayyorlanmoqda: 'Tayyorlanmoqda', tayyor: 'Tayyor' }
 
 /** Savatdagi mahsulotlarni to'lovsiz buyurtma qilib saqlaydi (telefon bilan). */
 export function OrderSave({ lines, total, onClose, onSaved }: {
@@ -52,7 +53,7 @@ export function KassaOrders({ onPaid }: { onPaid: (saleId: number) => void }) {
             <div className="order-top"><b>№{o.id} · {o.customer_name}</b><span className="order-state" onClick={(e) => e.stopPropagation()}>
                 <button className="order-cancel" title="Buyurtmani bekor qilish" aria-label="Buyurtmani bekor qilish"
                   onClick={async () => (await confirm(`Buyurtma №${o.id} bekor qilinsinmi?`)) && act(() => api('orders.cancel', o.id), 'Buyurtma bekor qilindi')}>Atmen</button>
-                <span className="badge">{o.status === 'yangi' ? 'Yangi' : 'Tayyorlanmoqda'}</span>
+                <span className={`badge ${o.status === 'tayyor' ? 'ready' : ''}`}>{STATE[o.status]}</span>
               </span></div>
             <div className="muted">{[o.phone, o.ready_time && `soat ${o.ready_time}`, o.ready_date !== isoDate() && o.ready_date].filter(Boolean).join(' · ')}</div>
             <ul>{o.items.map((i) => <li key={i.product_id}>{i.name} <small>{fmtSold(i.qty, i.sale_type)}</small></li>)}</ul>

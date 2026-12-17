@@ -92,7 +92,7 @@ export function Stat({ label, value, tone }: { label: string; value: number; ton
 
 // ---------- Zakazlar ----------
 
-const STATUS: Record<Order['status'], string> = { yangi: 'Yangi', tayyorlanmoqda: 'Tayyorlanmoqda', topshirildi: 'Topshirildi', bekor: 'Bekor qilingan' }
+const STATUS: Record<Order['status'], string> = { yangi: 'Yangi', tayyorlanmoqda: 'Tayyorlanmoqda', tayyor: 'Tayyor', topshirildi: 'Topshirildi', bekor: 'Bekor qilingan' }
 
 export function Orders({ admin }: { admin: boolean }) {
   const [orders] = useData<Order[]>([], 'orders.list')
@@ -103,7 +103,7 @@ export function Orders({ admin }: { admin: boolean }) {
   const [photo, setPhoto] = useState<number | null>(null)
   const { act } = useAction()
   const { confirm } = useUi()
-  const isActive = (o: Order) => o.status === 'yangi' || o.status === 'tayyorlanmoqda'
+  const isActive = (o: Order) => o.status === 'yangi' || o.status === 'tayyorlanmoqda' || o.status === 'tayyor'
   const shown = orders.filter((o) => status === 'hammasi' || (status === 'faol' ? isActive(o) : o.status === status))
   const active = orders.filter(isActive)
   return (
