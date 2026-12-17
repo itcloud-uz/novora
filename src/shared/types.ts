@@ -104,6 +104,12 @@ export interface OrderInput {
   note?: string; ready_time?: string; address?: string; photo?: string
 }
 
+/** Atmen (bekor) qilingan buyurtma: kassadagi Cheklar ro'yxatida ko'rinadi. */
+export interface CancelledOrder {
+  id: number; customer_name: string; total: number; at: string; user_name: string | null
+  items: { name: string; sale_type: SaleType; qty: number }[]
+}
+
 /** Oshxona ekrani uchun pishiriladigan mahsulot: narx va tannarxsiz. */
 export interface KitchenProduct { id: number; name: string; sale_type: SaleType; stock: number; image: string | null }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ProductPic } from '../menuPhotos'
-import type { CatalogItem, DebtInput, Order, Payment, Sale, SaleKind, User } from '../../../shared/types'
+import type { CancelledOrder, CatalogItem, DebtInput, Order, Payment, Sale, SaleKind, User } from '../../../shared/types'
 import { fmtMoney, fmtSold, lineTotal, toBase, type InputUnit } from '../../../shared/units'
 import { api, Field, Input, isoDate, Modal, money, Num, num, Table, Tabs, useAction, useData, useUi } from '../ui'
 import { DebtForm } from './Payment'
@@ -291,13 +291,28 @@ export function ReceiptModal({ id, onClose }: { id: number; onClose: () => void 
 function Receipts({ admin, onOpen }: { admin: boolean; onOpen: (id: number) => void }) {
   const [date, setDate] = useState(isoDate())
   const [sales] = useData<Sale[]>([], 'pos.sales', date)
+  const [cancelled] = useData<CancelledOrder[]>([], 'pos.cancelledOrders', date)
+  // Atmen qilingan buyurtmalar ham shu ro'yxatda vaqti bo'yicha turadi
+  const rows = [
+    ...sales.map((s) => ({ time: s.created_at, sale: s, order: null as CancelledOrder | null })),
+    ...cancelled.map((o) => ({ time: o.at, sale: null as Sale | null, order: o }))
+  ].sort((a, b) => b.time.localeCompare(a.time))
   const { act } = useAction()
   const { confirm } = useUi()
   return (
     <>
       {admin && <p><input type="date" aria-label="Sana" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></p>}
       <Table head={['№', 'Vaqt', 'Mahsulotlar', 'Summa', "To'lov", 'Kassir', '']} empty="Bu kunda sotuv yo'q">
-        {sales.map((s) => (
+        {rows.map(({ sale: s, order: o }) => o ? (
+          <tr key={`z${o.id}`} className="cancelled">
+            <td>{o.id}<small className="muted block"> buyurtma</small></td><td>{o.at.slice(11, 16)}</td>
+            <td>{o.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')}</td>
+            <td>{fmtMoney(o.total)}</td>
+            <td><span className="badge">buyurtma atmen</span></td>
+            <td>{o.user_name}</td>
+            <td></td>
+          </tr>
+        ) : s && (
           <tr key={s.id} className={s.cancelled_at ? 'cancelled' : ''}>
             <td>{s.id}</td><td>{s.created_at.slice(11, 16)}</td>
             <td>{s.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')}</td>

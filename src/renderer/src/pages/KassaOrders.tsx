@@ -14,11 +14,12 @@ export function OrderSave({ lines, total, onClose, onSaved }: {
   const [phone, setPhone] = useState('')
   const [name, setName] = useState('')
   const [time, setTime] = useState('')
+  const [note, setNote] = useState('')
   const { act, busy } = useAction()
   const save = async (e: FormEvent) => {
     e.preventDefault()
     const ok = await act(() => api('orders.create', {
-      customer_name: name.trim() || phone.trim(), phone, ready_date: isoDate(), ready_time: time, advance: 0, method: 'naqd', lines
+      customer_name: name.trim() || phone.trim(), phone, ready_date: isoDate(), ready_time: time, note, advance: 0, method: 'naqd', lines
     }), 'Buyurtma saqlandi')
     if (ok) onSaved()
   }
@@ -29,6 +30,7 @@ export function OrderSave({ lines, total, onClose, onSaved }: {
         <Field label="Telefon raqami"><Input type="tel" value={phone} onValue={setPhone} placeholder="+998 90 123 45 67" autoFocus required /></Field>
         <Field label="Ismi (ixtiyoriy)"><Input value={name} onValue={setName} /></Field>
         <Field label="Olib ketish vaqti (ixtiyoriy)"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
+        <Field label="Izoh (ixtiyoriy)"><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan: yozuv, qadoq, qo'shimcha so'rov" /></Field>
         <p className="muted">To'lov mijoz kelganda olinadi. Buyurtmalar bo'limida turadi.</p>
         <div className="actions"><button type="button" onClick={onClose}>Bekor</button><button className="primary" disabled={busy}>Saqlash</button></div>
       </form>
@@ -57,6 +59,7 @@ export function KassaOrders({ onPaid }: { onPaid: (saleId: number) => void }) {
               </span></div>
             <div className="muted">{[o.phone, o.ready_time && `soat ${o.ready_time}`, o.ready_date !== isoDate() && o.ready_date].filter(Boolean).join(' · ')}</div>
             <ul>{o.items.map((i) => <li key={i.product_id}>{i.name} <small>{fmtSold(i.qty, i.sale_type)}</small></li>)}</ul>
+            {o.note && <p className="order-note">{o.note}</p>}
             <div className="order-foot">
               <b>{fmtMoney(o.total - o.advance)}</b>
               <span onClick={(e) => e.stopPropagation()}>

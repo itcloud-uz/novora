@@ -20,6 +20,7 @@ export function Deliver({ order, onClose, onDone }: { order: Order; onClose: () 
   return (
     <Modal title={`Zakaz №${order.id} ni topshirish`} onClose={onClose}>
       <p>{order.customer_name} · {order.phone}</p>
+      {order.note && <p className="order-note">{order.note}</p>}
       <div className="order-items">
         {order.items.map((i) => (
           <div key={i.product_id}><span>{i.name} <small className="muted">{fmtSold(i.qty, i.sale_type)} × {fmtMoney(i.price)}{i.sale_type === 'vazn' ? ' / kg' : ''}</small></span><b>{fmtMoney(lineTotal(i.price, i.qty, i.sale_type))}</b></div>

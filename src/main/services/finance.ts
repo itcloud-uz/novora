@@ -4,7 +4,7 @@ import { buildLines, recordSale } from './sales'
 import { consume, lowStock, restore } from './stock'
 import { listDebts } from './debts'
 import type {
-  CashEntry, Dashboard, DebtInput, Expense, ExpenseInput, Journal, KitchenOrder, Order, OrderInput, Payment, Writeoff, WriteoffInput
+  CancelledOrder, CashEntry, Dashboard, DebtInput, Expense, ExpenseInput, Journal, KitchenOrder, Order, OrderInput, Payment, Writeoff, WriteoffInput
 } from '../../shared/types'
 
 // ---------- Zakazlar ----------
@@ -94,7 +94,7 @@ export function deliverOrder(db: DB, id: number, payment: Payment, userId: numbe
   })
 }
 
-export function cancelOrder(db: DB, id: number): void {
+export function cancelOrder(db: DB, id: number, userId: number): void {
   tx(db, () => {
     openOrder(db, id)
     const time = now()
@@ -103,8 +103,19 @@ export function cancelOrder(db: DB, id: number): void {
       run(db, "INSERT INTO cash_entries (direction, amount, method, source, note, order_id, created_at) VALUES ('chiqim',?,?,'qaytarish',?,?,?)",
         c.amount, c.method, `Zakaz №${id} bekor qilindi`, id, time)
     }
-    run(db, "UPDATE orders SET status = 'bekor' WHERE id = ?", id)
+    run(db, "UPDATE orders SET status = 'bekor', cancelled_at = ?, cancelled_by = ? WHERE id = ?", time, userId, id)
   })
+}
+
+/** Kun bo'yicha atmen qilingan buyurtmalar (bekor qilingan vaqti bo'yicha). */
+export function listCancelledOrders(db: DB, from: string, to = from): CancelledOrder[] {
+  return all<Omit<CancelledOrder, 'items'>>(db, `SELECT o.id, o.customer_name, o.total, COALESCE(o.cancelled_at, o.created_at) AS at, u.full_name AS user_name
+    FROM orders o LEFT JOIN users u ON u.id = COALESCE(o.cancelled_by, o.user_id)
+    WHERE o.status = 'bekor' AND substr(COALESCE(o.cancelled_at, o.created_at), 1, 10) BETWEEN ? AND ? ORDER BY at DESC, o.id DESC`, from, to).map((o) => ({
+    ...o,
+    items: all<CancelledOrder['items'][number]>(db, `SELECT p.name, p.sale_type, oi.qty FROM order_items oi
+      JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?`, o.id)
+  }))
 }
 
 // ---------- Rasxodlar ----------

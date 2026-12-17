@@ -154,6 +154,8 @@ export function openDb(path: string): DB {
   addColumn(db, 'sales', 'contact_phone', "TEXT NOT NULL DEFAULT ''")
   addColumn(db, 'sales', 'address', "TEXT NOT NULL DEFAULT ''")
   addColumn(db, 'sales', 'delivery_fee', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn(db, 'orders', 'cancelled_at', 'TEXT')
+  addColumn(db, 'orders', 'cancelled_by', 'INTEGER')
   addColumn(db, 'expenses', 'employee_id', 'INTEGER')
   if (addColumn(db, 'purchases', 'method', "TEXT NOT NULL DEFAULT 'naqd'")) {
     // Eski xaridlarning to'lov turi kassa yozuvidan olinadi

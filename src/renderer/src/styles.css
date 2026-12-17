@@ -377,3 +377,6 @@ header.page > button.on { border-color: var(--accent); background: #f6ece6 }
 .bcard .binfo { display: flex; flex-direction: column; gap: 2px; font-size: 20px }
 .bcard .binfo .muted { font-size: 14px }
 .bcard button { grid-column: 1 / -1; padding: 14px; font-size: 20px }
+
+.order-note { margin: 0; padding: 6px 10px; background: var(--warn-bg); color: var(--warn); border-radius: 8px; font-size: 13px; white-space: pre-wrap }
+.order-card .order-note { font-size: 13px }

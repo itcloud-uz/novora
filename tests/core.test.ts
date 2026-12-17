@@ -158,7 +158,7 @@ describe('moliya', () => {
   it('zakaz bekor qilinsa avans qaytadi', () => {
     const before = cash()
     order()
-    fin.cancelOrder(db, fin.listOrders(db)[0].id)
+    fin.cancelOrder(db, fin.listOrders(db)[0].id, U)
     expect(cash()).toBe(before)
   })
   it('sof foyda = savdo - tannarx - rasxod', () => {
@@ -498,6 +498,20 @@ describe('oshxona paneli', () => {
     fin.readyOrder(db, o.id)
     // Tayyor zakazni kassada to'lab topshirish mumkin
     fin.deliverOrder(db, o.id, 'naqd', U)
+    expect(fin.kitchenOrders(db)).toHaveLength(0)
+  })
+
+  it('atmen qilingan buyurtma kassadagi ro\'yxatda ko\'rinadi', async () => {
+    auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321' })
+    const call = createApi({ db: () => db } as Host)
+    const desk = { user: null, desktop: true }
+    await call(desk, 'auth.pin', ['4321'])
+    order()
+    const [o] = fin.kitchenOrders(db)
+    expect(await call(desk, 'pos.cancelledOrders', [today()])).toHaveLength(0)
+    await call(desk, 'orders.cancel', [o.id])
+    const [c] = (await call(desk, 'pos.cancelledOrders', [today()])) as { id: number; total: number; user_name: string; items: { name: string; qty: number }[] }[]
+    expect(c).toMatchObject({ id: o.id, total: 30000, user_name: 'Aziz', items: [{ name: 'kofe', qty: 2 }] })
     expect(fin.kitchenOrders(db)).toHaveLength(0)
   })
 
