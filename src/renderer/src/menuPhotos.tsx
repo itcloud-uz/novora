@@ -21,6 +21,8 @@ const RULES: [RegExp, string][] = [
   [/muffin|makfin|kapkeyk|cupcake/, 'muffin'],
   [/chizkeyk|cheesecake/, 'chizkeyk'],
   [/tort|torta/, 'shokoladli-tort'],
+  [/bulka|bulochka|baton|qolip|xleb|buxanka|bread/, 'bulka'],
+  [/\bnon\b|patir|lepyoshka|lepeshka|tandir|obi ?non|kulcha/, 'non'],
   [/muzli|\bays\b|\bice\b|sovuq|frappe|frappuchino/, 'muzli-kofe'],
   [/moka|mokko|mocha|\braf\b/, 'moka'],
   [/latte|kapuch|cappuc|flat/, 'latte'],
