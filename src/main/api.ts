@@ -45,6 +45,8 @@ type Entry = { roles: Role[]; fn: Handler; local?: boolean }
 
 export function createApi(host: Host) {
   const db = () => host.db()
+  // Oshxona paneli ixtiyoriy: o'chiq bo'lsa zakazlar avvalgidek faqat kassada yuradi
+  const kitchenOn = () => auth.getValue(db(), 'kitchen_on') === '1'
   const admin = (fn: Handler): Entry => ({ roles: ['admin'], fn })
   const staff = (fn: Handler): Entry => ({ roles: ['admin', 'cashier'], fn })
   /** Faqat shu kompyuterning o'zidan */
@@ -77,10 +79,14 @@ export function createApi(host: Host) {
       onlyLocal(s)
       auth.recover(db(), login, code, password)
     },
+    'kitchen.enabled': () => kitchenOn(),
     'kitchen.pin': (s, pin: string) => {
       check(s.kitchen, "PIN bilan bu yerda faqat oshxona paneliga kiriladi")
+      check(kitchenOn(), "Oshxona paneli o'chirilgan")
+      const user = auth.pinLogin(db(), String(pin))
+      check(auth.isCook(user), 'Bu PIN oshxonachiga tegishli emas')
       s.kitchenOnly = true
-      try { return (s.user = auth.pinLogin(db(), String(pin))) } catch (e) { s.kitchenOnly = false; throw e }
+      return (s.user = user)
     },
     'auth.logout': (s) => { s.user = null; s.kitchenOnly = false }
   }
@@ -197,6 +203,7 @@ export function createApi(host: Host) {
     'orders.create': staff((me, o) => fin.createOrder(db(), o, me.id)),
     'orders.start': staff((_, id) => fin.startOrder(db(), id)),
     'orders.deliver': staff((me, id, payment, debt) => fin.deliverOrder(db(), id, payment, me.id, debt)),
+    'kitchen.setEnabled': admin((_, on) => auth.setValue(db(), 'kitchen_on', on ? '1' : '0')),
     'kitchen.orders': staff(() => fin.kitchenOrders(db())),
     'kitchen.products': staff(() => products.kitchenProducts(db())),
     'kitchen.bake': staff((me, id, qty) => products.bake(db(), id, qty, me.id)),
@@ -220,6 +227,7 @@ export function createApi(host: Host) {
     check(Object.hasOwn(guarded, name), `Noma'lum amal: ${name}`)
     // Oshxona paneliga PIN bilan kirgan xodim boshqa amallarni bajara olmaydi
     check(!session.kitchenOnly || name.startsWith('kitchen.'), "Bu amal uchun ruxsat yo'q")
+    check(kitchenOn() || !session.kitchenOnly, "Oshxona paneli o'chirilgan")
     // O'chirilgan foydalanuvchining ochiq seansi ham yopiladi
     const user = session.user && auth.listUsers(db()).find((u) => u.id === session.user!.id && u.active)
     check(user, 'Avval tizimga kiring')

@@ -6,7 +6,7 @@ import { hours, payLabel } from './Payroll'
 
 const ROLE: Record<Role, string> = { admin: 'Admin', cashier: 'Xodim' }
 const OTHER = 'Boshqa'
-const POSITIONS = ['Sotuvchi', 'Kassir', 'Qandolatchi', 'Barista', 'Yetkazib beruvchi']
+const POSITIONS = ['Sotuvchi', 'Kassir', 'Qandolatchi', 'Barista', 'Oshxonachi', 'Yetkazib beruvchi']
 // Soatbay, foizli va donabayda davrdagi hisoblangan pul, oylikda esa oylik maoshi
 const due = (s: Staff, month: boolean) => (s.pay_type === 'oylik' ? (month ? s.salary : 0) + s.earned : s.earned)
 
@@ -15,6 +15,7 @@ export function StaffPage({ user }: { user: User }) {
   const [staff] = useData<Staff[]>([], 'staff.list', range.from, range.to)
   const [visits] = useData<Attendance[]>([], 'attendance.list', range.from, range.to)
   const [editing, setEditing] = useState<{ person?: Staff } | null>(null)
+  const [kitchenOn, reloadKitchen] = useData(false, 'kitchen.enabled')
   const [resetting, setResetting] = useState<Staff | null>(null)
   const [paying, setPaying] = useState<Staff | null>(null)
   const { act } = useAction()
@@ -26,6 +27,8 @@ export function StaffPage({ user }: { user: User }) {
       <header className="page">
         <h1>Xodimlar</h1>
         <RangeFilter value={range} onChange={setRange} />
+        <button className={kitchenOn ? 'on' : ''} aria-pressed={kitchenOn} title="Oshxona paneli (/oshxona): lavozimi «Oshxonachi» xodimlar PIN bilan kiradi"
+          onClick={() => api('kitchen.setEnabled', !kitchenOn).then(reloadKitchen)}>Oshxona paneli: {kitchenOn ? 'yoqilgan' : "o'chirilgan"}</button>
         <button onClick={() => exportCsv(`xodimlar-${range.from}-${range.to}`,
           ['Ism', 'Lavozim', 'Zakazlar', 'Sotuvlar', 'Savdo', 'Ish kuni', 'Ish soati', 'Ish haqi turi', 'Hisoblandi', "To'langan", 'Kassa farqi'],
           staff.map((s) => [s.full_name, s.position, s.orders, s.sales, s.revenue, s.days, hours(s.minutes), payLabel(s), due(s, month), s.paid, -s.shortage]))}>

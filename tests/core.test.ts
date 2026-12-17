@@ -527,7 +527,8 @@ describe('oshxona paneli', () => {
   })
 
   it('oshxona: pishiriladigan mahsulotlar narxsiz, pishirildi qoldiqqa qo\'shiladi', async () => {
-    auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321' })
+    auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321', position: 'Oshxonachi' })
+    auth.setValue(db, 'kitchen_on', '1')
     const call = createApi({ db: () => db } as Host)
     const kitchen = { user: null, kitchen: true }
     await call(kitchen, 'kitchen.pin', ['4321'])
@@ -542,9 +543,14 @@ describe('oshxona paneli', () => {
   })
 
   it('PIN bilan kirgan oshxona xodimi faqat oshxona amallarini bajaradi', async () => {
-    auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321' })
+    auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321', position: 'Oshxonachi' })
+    auth.createUser(db, { login: '', password: '', full_name: 'Sotuvchi', role: 'cashier', pin: '5555', position: 'Sotuvchi' })
     const call = createApi({ db: () => db } as Host)
     const kitchen = { user: null, kitchen: true }
+    // Oshxona o'chiq bo'lsa kirib bo'lmaydi; yoqilgach faqat Oshxonachi lavozimli xodim kiradi
+    await expect(call(kitchen, 'kitchen.pin', ['4321'])).rejects.toThrow(/o'chirilgan/)
+    auth.setValue(db, 'kitchen_on', '1')
+    await expect(call(kitchen, 'kitchen.pin', ['5555'])).rejects.toThrow(/oshxonachiga tegishli emas/)
     await expect(call({ user: null }, 'kitchen.pin', ['4321'])).rejects.toThrow(/oshxona paneliga/)
     await expect(call(kitchen, 'kitchen.pin', ['0000'])).rejects.toThrow()
     await call(kitchen, 'kitchen.pin', ['4321'])
@@ -553,6 +559,10 @@ describe('oshxona paneli', () => {
     await call(kitchen, 'kitchen.start', [list[0].id])
     await expect(call(kitchen, 'pos.sell', [{ lines: [], payment: 'naqd' }])).rejects.toThrow(/ruxsat yo'q/)
     await expect(call(kitchen, 'orders.list', [])).rejects.toThrow(/ruxsat yo'q/)
+    // Admin oshxonani o'chirsa, ochiq seans ham to'xtaydi
+    auth.setValue(db, 'kitchen_on', '0')
+    await expect(call(kitchen, 'kitchen.orders', [])).rejects.toThrow(/o'chirilgan/)
+    auth.setValue(db, 'kitchen_on', '1')
     await call(kitchen, 'auth.logout', [])
     await expect(call(kitchen, 'kitchen.orders', [])).rejects.toThrow(/tizimga kiring/)
   })

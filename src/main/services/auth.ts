@@ -89,6 +89,9 @@ export function setPin(db: DB, id: number, pin: string): void {
   run(db, 'UPDATE users SET pin_hash = ? WHERE id = ?', hash(pin), id)
 }
 
+/** Oshxona paneliga faqat lavozimi «Oshxonachi» bo'lgan xodim kiradi. */
+export const isCook = (u: Pick<User, 'position'>): boolean => u.position.trim().toLowerCase() === 'oshxonachi'
+
 export function pinLogin(db: DB, pin: string): User {
   guard('pin:')
   const found = /^\d{4}$/.test(pin) ? userByPin(db, pin) : undefined

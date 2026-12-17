@@ -14,8 +14,13 @@ const COLUMNS: { status: KitchenOrder['status']; title: string }[] = [
 /** Oshxona paneli: /oshxona manzilida alohida sahifa. PIN bilan kiriladi, faqat buyurtmalar ko'rinadi (narxsiz). */
 export function Kitchen() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
-  useEffect(() => { api<{ user: User | null }>('auth.state').then((s) => setUser(s.user), () => setUser(null)) }, [])
-  if (user === undefined) return null
+  const [enabled, setEnabled] = useState<boolean | undefined>(undefined)
+  useEffect(() => {
+    api<boolean>('kitchen.enabled').then(setEnabled, () => setEnabled(false))
+    api<{ user: User | null }>('auth.state').then((s) => setUser(s.user), () => setUser(null))
+  }, [])
+  if (user === undefined || enabled === undefined) return null
+  if (!enabled) return <div className="login"><div className="pinpad"><h1>NOVORA Oshxona</h1><p className="muted">Oshxona paneli o'chirilgan. Admin saytidagi Xodimlar bo'limidan yoqiladi.</p></div></div>
   if (!user) return <KitchenPin onDone={setUser} />
   return <Board user={user} onLogout={async () => { await api('auth.logout'); setUser(null) }} />
 }
