@@ -514,6 +514,10 @@ describe('oshxona paneli', () => {
     await call(desk, 'orders.cancel', [o.id])
     const [c] = (await call(desk, 'pos.cancelledOrders', [today()])) as { id: number; total: number; user_name: string; items: { name: string; qty: number }[] }[]
     expect(c).toMatchObject({ id: o.id, total: 30000, user_name: 'Aziz', items: [{ name: 'kofe', qty: 2 }] })
+    // Admin saytidagi sotuvlar ro'yxati uchun davr bo'yicha
+    const admin = { user: auth.listUsers(db)[0] }
+    expect(await call(admin, 'sales.cancelledOrders', [today(), today()])).toHaveLength(1)
+    await expect(call(desk, 'sales.cancelledOrders', [today(), today()])).rejects.toThrow()
     expect(fin.kitchenOrders(db)).toHaveLength(0)
   })
 

@@ -175,6 +175,7 @@ export function createApi(host: Host) {
       me.role === 'admin' ? 100 : Number(auth.getSettings(db()).max_discount))),
     'pos.sales': staff((me, date) => sales.listSales(db(), me.role === 'admin' ? date : today())),
     'sales.range': admin((_, from, to) => sales.listSales(db(), from, to)),
+    'sales.cancelledOrders': admin((_, from, to) => fin.listCancelledOrders(db(), from, to)),
     'pos.cancel': admin((me, id) => sales.cancelSale(db(), id, me.id)),
     'pos.receipt': staff((_, id) => host.receiptHtml(id)),
     'pos.print': staff((_, id) => host.printReceipt(id)),

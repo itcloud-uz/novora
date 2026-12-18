@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type {
+import type { CancelledOrder,
   CatalogItem, DebtInput, Expense, ExpenseCategory, Order, Payment, PayMethod, Sale
 } from '../../../shared/types'
 import { fmtMoney, fmtSold, lineTotal, toBase } from '../../../shared/units'
@@ -54,14 +54,22 @@ function SalesTab() {
   const [range, setRange] = useState(rangeOf('oy'))
   const [pay, setPay] = useState('hammasi')
   const [all] = useData<Sale[]>([], 'sales.range', range.from, range.to)
+  const [dropped] = useData<CancelledOrder[]>([], 'sales.cancelledOrders', range.from, range.to)
   const [receipt, setReceipt] = useState<number | null>(null)
   const sales = all.filter((s) => pay === 'hammasi' || s.payment === pay)
   const goods = (s: Sale) => s.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')
   const sum = (list: Sale[]) => list.filter((s) => !s.cancelled_at).reduce((a, s) => a + s.total, 0)
   const count = sales.filter((s) => !s.cancelled_at).length
+  // Atmen qilingan buyurtmalar ham ro'yxatda turadi (savdoga qo'shilmaydi); to'lov turi bo'yicha filtrda ko'rsatilmaydi
+  const cancelled = pay === 'hammasi' ? dropped : []
+  const rows = [
+    ...sales.map((s) => ({ time: s.created_at, sale: s as Sale | null, order: null as CancelledOrder | null })),
+    ...cancelled.map((o) => ({ time: o.at, sale: null as Sale | null, order: o as CancelledOrder | null }))
+  ].sort((a, b) => b.time.localeCompare(a.time))
+  const orderGoods = (o: CancelledOrder) => o.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')
   return (
     <>
-      <Panel title="Sotuvlar" empty={!sales.length && "Bu davrda sotuv yo'q."}
+      <Panel title="Sotuvlar" empty={!rows.length && "Bu davrda sotuv yo'q."}
         stats={[['Savdo', fmtMoney(sum(sales))], ['Cheklar', `${count} ta`], ["O'rtacha chek", fmtMoney(count ? sum(sales) / count : 0)]]}
         tools={<>
           <select aria-label="To'lov" value={pay} onChange={(e) => setPay(e.target.value)}>
@@ -71,9 +79,15 @@ function SalesTab() {
           <PeriodSelect value={range} onChange={setRange} />
           <button onClick={() => exportCsv(`sotuvlar-${range.from}-${range.to}`,
             ['Chek', 'Sana', 'Mahsulotlar', 'Chegirma', 'Summa', "To'lov", 'Turi', 'Telefon', 'Manzil', 'Yetkazish haqi', 'Mijoz', 'Xodim', 'Holati'],
-            sales.map((s) => [s.id, s.created_at, goods(s), s.discount, s.total, s.payment, KIND[s.kind], s.phone, s.address, s.delivery_fee, s.customer, s.user_name, s.cancelled_at ? 'bekor' : '']))}>Excel</button>
+            sales.map((s) => [s.id, s.created_at, goods(s), s.discount, s.total, s.payment, KIND[s.kind], s.phone, s.address, s.delivery_fee, s.customer, s.user_name, s.cancelled_at ? 'bekor' : ''])
+              .concat(cancelled.map((o) => [`Buyurtma ${o.id}`, o.at, orderGoods(o), 0, o.total, '', '', '', '', 0, o.customer_name, o.user_name, 'atmen'])))}>Excel</button>
         </>}>
-        <Days rows={sales} date={(s) => s.created_at} total={(list) => fmtMoney(sum(list))} render={(s) => (
+        <Days rows={rows} date={(r) => r.time} total={(list) => fmtMoney(sum(list.flatMap((r) => r.sale ? [r.sale] : [])))} render={({ sale: s, order: o }) => o ? (
+          <Row key={`z${o.id}`} icon="№" dim
+            title={<>Buyurtma №{o.id} <span>— {orderGoods(o)}</span></>}
+            sub={[o.at.slice(11, 16), 'buyurtma atmen', o.customer_name, o.user_name].filter(Boolean).join(' · ')}
+            amount={<b>{fmtMoney(o.total)}</b>} />
+        ) : s && (
           <Row key={s.id} icon="№" dim={!!s.cancelled_at}
             title={<>Chek №{s.id} <span>— {goods(s)}</span></>}
             sub={[s.created_at.slice(11, 16), s.payment, s.kind !== 'zal' && [KIND[s.kind], s.phone, s.address].filter(Boolean).join(', '), s.customer, s.user_name, s.cancelled_at && 'bekor qilingan'].filter(Boolean).join(' · ')}
