@@ -729,6 +729,11 @@ describe('mahsulot nomidan rasm aniqlash', () => {
     ['Чизкейк', 'chizkeyk'], ['Cheesecake', 'chizkeyk'], ['Тирамису', 'tiramisu'], ['Наполеон', 'napoleon'], ['Брауни', 'brauni'],
     ['Круассан', 'kruassan'], ['Кофе', 'kofe'], ['Капучино', 'latte'], ['Торт', 'shokoladli-tort'], ['Хлеб', 'bulka'], ['Лепешка', 'non'],
     ["O'rik", undefined], ['makaron', 'makaron'],
+    // chala va aralash yozilgan nomlar
+    ['chiz', 'chizkeyk'], ['Tirami', 'tiramisu'], ['kruas', 'kruassan'], ['napol', 'napoleon'], ['sebas', 'san-sebastyan'], ['chiz keyk', 'chizkeyk'],
+    ['Cheеsecake', 'chizkeyk'], ['Чизkейк', 'chizkeyk'], ['Pannа kotta', 'panna-kotta'], ['bakhlava', 'paxlava'], ['Tiramisuuu', 'tiramisu'],
+    ['NAPOLYON', 'napoleon'], ['  kruassaaan ', 'kruassan'], ['сан себастьян', 'san-sebastyan'], ['Медовик', 'medovik'],
+    ['kofe', 'kofe'], ['kof', undefined], ['qand', undefined], ['mak', undefined],
     // yozuv xatolari
     ['Tiramisuu', 'tiramisu'], ['Napoleonn', 'napoleon'], ['Krussan', 'kruassan'], ['Cheezcake', 'chizkeyk'], ['Chizkek', 'chizkeyk'], ['Pannacota', 'panna-kotta']
   ]

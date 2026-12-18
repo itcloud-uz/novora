@@ -18,7 +18,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - `src/main/services/*`: auth, shifts, sales, stock, finance, debts, reports, sms, products.
 - `src/main/index.ts` (oyna, zaxira, server), `web.ts`, `tray.ts` (oyna yopilsa trayga tushadi, sayt ishlashda davom etadi), `jobs.ts`, `receipt.ts`.
 - `src/renderer/src/App.tsx`: menyu, Login/PinPad, Kassa qobig'i (`isDesktop` bo'yicha). `pages/*`: sahifalar. `ui.tsx`: umumiy komponentlar.
-- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 102 ta test.
+- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 121 ta test.
 
 ## Qoidalar (qaror qilingan)
 - **Rollar:** `admin` va `cashier` (ekranda «Xodim»). Admin: login+parol, kassaga «Admin kirishi» orqali kiradi. Xodim: faqat PIN (har xodimda noyob; 5 xato = 60 soniya bloklanadi). Xodim yaratilganda login/parol so'ralmaydi (tasodifiy qo'yiladi).
@@ -42,7 +42,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 ```powershell
 npm install
 npx tsc --noEmit            # tur tekshiruvi
-npx vitest run              # 102 ta test
+npx vitest run              # 121 ta test
 npm run dev                 # ishlab chiqish
 $env:CSC_IDENTITY_AUTO_DISCOVERY='false'; npm run dist   # release\NOVORA-Setup-X.Y.Z.exe va release\win-unpacked\NOVORA.exe
 ```

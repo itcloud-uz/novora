@@ -5,8 +5,13 @@ const CYR: Record<string, string> = {
   қ: 'q', ғ: 'g', ҳ: 'h', ў: 'o', ҷ: 'j', ӣ: 'i', ң: 'n', ө: 'o', ү: 'u'
 }
 
+// Lotin harflar bilan aralash yozilgan so'zda kirill harflar shakli o'xshash lotin harfi sifatida o'qiladi (masalan «cheеsecake»)
+const LOOK: Record<string, string> = { а: 'a', с: 'c', е: 'e', о: 'o', р: 'p', х: 'x', у: 'y', к: 'k', м: 'm', т: 't', в: 'b', н: 'h', і: 'i' }
+const CYR_RE = /[а-яёқғҳўҷӣңөүі]/
+
 export function normalizeName(name: string): string {
   return name.toLowerCase()
+    .replace(/[^\s\-_.,/()]+/g, (word) => /[a-z]/.test(word) && CYR_RE.test(word) ? word.replace(/[а-яёіқғҳўҷӣңөү]/g, (c) => LOOK[c] ?? CYR[c] ?? c) : word)
     .replace(/[а-яёқғҳўҷӣңөү]/g, (c) => CYR[c] ?? c)
     .normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .replace(/ı/g, 'i').replace(/ß/g, 'ss')
@@ -30,11 +35,23 @@ function distance(a: string, b: string): number {
   return prev[b.length]
 }
 
-/** Nomdagi biror so'z kalit so'zga yaqinmi (yozuv xatosi bo'lsa ham). Qisqa so'zlar faqat aniq mos keladi. */
+/**
+ * Nomdagi biror so'z kalit so'zga yaqinmi: yozuv xatosi, chala yozilgan (boshlanishi), bo'lib yoki qo'shib yozilgan bo'lsa ham.
+ * Qisqa kalit so'zlar (5 harfgacha) faqat aniq mos keladi.
+ */
 export function looksLike(name: string, words: string[]): boolean {
-  const tokens = name.split(/[^a-z]+/).filter((t) => t.length >= 5)
-  return tokens.some((t) => words.some((w) => {
-    if (w.length < 6) return t === w
-    return distance(t, w) <= (w.length >= 9 ? 2 : 1)
+  const tokens = name.split(/[^a-z]+/).filter(Boolean)
+  const cands = new Set<string>()
+  tokens.forEach((t, i) => {
+    cands.add(t)
+    if (i < tokens.length - 1) cands.add(t + tokens[i + 1])   // «chiz keyk» → «chizkeyk»
+  })
+  cands.add(tokens.join(''))
+  return [...cands].some((c) => c.length >= 4 && words.some((w) => {
+    if (c === w) return true
+    if (w.length < 6) return false
+    if (c.length >= 5 && distance(c, w) <= (w.length >= 9 ? 2 : 1)) return true
+    // Chala yozilgan: «chiz», «tirami», «kruas» (kalit so'zning yarmidan ko'pi yozilgan bo'lsa)
+    return c.length < w.length && c.length >= Math.ceil(w.length / 2) && distance(c, w.slice(0, c.length)) <= (c.length >= 7 ? 1 : 0)
   }))
 }
