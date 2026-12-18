@@ -18,6 +18,8 @@ import * as people from '../src/main/services/debtors'
 import * as debtsSvc from '../src/main/services/debts'
 import { payroll } from '../src/main/services/payroll'
 import { createApi, type Host } from '../src/main/api'
+import { photoSlug } from '../src/shared/photoSlug'
+import { productEmoji } from '../src/shared/emoji'
 import { lineTotal } from '../src/shared/units'
 
 let db: DB
@@ -712,5 +714,27 @@ describe('Ish haqi', () => {
   it('stavka kiritilmasa yoki foiz noto\'g\'ri bo\'lsa saqlanmaydi', () => {
     expect(() => add('A', '3333', { pay_type: 'soat' })).toThrow(/soat/)
     expect(() => add('B', '4444', { pay_type: 'foiz', percent: 120 })).toThrow(/Foiz/)
+  })
+})
+
+describe('mahsulot nomidan rasm aniqlash', () => {
+  const cases: [string, string | undefined][] = [
+    ['Muzqaymoq', 'muzqaymoq'], ['Мороженое', 'muzqaymoq'], ['ice cream', 'muzqaymoq'], ['Шоколадное мороженое', 'muzqaymoq-shokoladli'],
+    ['ice late', 'muzli-kofe'], ['chocolate', undefined],
+    ['Чак-чак', 'chak-chak'], ['chak chak', 'chak-chak'], ['Пахлава', 'paxlava'], ['baklava', 'paxlava'], ['Baxlava', 'paxlava'],
+    ['Трубочка', 'trubochka'], ['kremli naycha', 'trubochka'], ['Панна котта', 'panna-kotta'], ['Panna cotta', 'panna-kotta'],
+    ['Фруктовый салат', 'meva-salati'], ['Meva salati', 'meva-salati'], ['Творожный пирог', 'tvorogli-pirog'], ['Tvorogli pirog', 'tvorogli-pirog'],
+    ['Вафли', 'vafli'], ['Waffles', 'vafli'], ['Рулет', 'rulet'], ['Swiss roll', 'rulet'], ['Пряник', 'pryanik'], ['Gingerbread', 'pryanik'],
+    ['Слойка', 'qatlama'], ['Qatlama', 'qatlama'], ['Булочка с маком', 'mak-bulka'], ['Makovka', 'mak-bulka'],
+    ['Чизкейк', 'chizkeyk'], ['Cheesecake', 'chizkeyk'], ['Тирамису', 'tiramisu'], ['Наполеон', 'napoleon'], ['Брауни', 'brauni'],
+    ['Круассан', 'kruassan'], ['Кофе', 'kofe'], ['Капучино', 'latte'], ['Торт', 'shokoladli-tort'], ['Хлеб', 'bulka'], ['Лепешка', 'non'],
+    ["O'rik", undefined], ['makaron', 'makaron'],
+    // yozuv xatolari
+    ['Tiramisuu', 'tiramisu'], ['Napoleonn', 'napoleon'], ['Krussan', 'kruassan'], ['Cheezcake', 'chizkeyk'], ['Chizkek', 'chizkeyk'], ['Pannacota', 'panna-kotta']
+  ]
+  it.each(cases)('%s → %s', (name, slug) => expect(photoSlug(name)).toBe(slug))
+  it('emoji ham kirill va lotinda ishlaydi', () => {
+    expect(productEmoji('Круассан')).toBe(productEmoji('kruassan'))
+    expect(productEmoji('Торт')).toBe('🎂')
   })
 })

@@ -1,3 +1,5 @@
+import { normalizeName } from './names'
+
 /** Mahsulot nomiga qarab belgi tanlaydi (tartib muhim: aniqroq so'z oldin). */
 const RULES: [RegExp, string][] = [
   [/kofe|coffee|latte|kapuch|americano|espresso|mokko|raf\b/, '☕'],
@@ -19,7 +21,7 @@ const RULES: [RegExp, string][] = [
 ]
 
 export function productEmoji(name: string): string {
-  const n = name.toLowerCase()
+  const n = normalizeName(name)
   return RULES.find(([re]) => re.test(n))?.[1] ?? '🍰'
 }
 

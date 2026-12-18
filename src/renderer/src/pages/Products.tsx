@@ -123,8 +123,8 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
                 setName(other ? '' : e.target.value)
               }}>
                 <option value="" disabled>Tanlang...</option>
-                {SUGGESTED.map((s) => <option key={s}>{s}</option>)}
                 <option>{OTHER}</option>
+                {SUGGESTED.map((s) => <option key={s}>{s}</option>)}
               </select>
             )}
           </Field>
