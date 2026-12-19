@@ -548,6 +548,23 @@ describe('oshxona paneli', () => {
     await expect(call(kitchen, 'products.bake', [prod('san-sebastyan').id, 1])).rejects.toThrow(/ruxsat yo'q/)
   })
 
+  it('oshxona yoqilganda tarmoq ham yoqiladi, o\'chirilganda qaytadi', async () => {
+    let applied = 0
+    const call = createApi({ db: () => db, applySettings: () => { applied++ } } as unknown as Host)
+    const admin = { user: auth.listUsers(db)[0] }
+    await call(admin, 'kitchen.setEnabled', [true])
+    expect(auth.getValue(db, 'lan')).toBe('1')
+    await call(admin, 'kitchen.setEnabled', [false])
+    expect(auth.getValue(db, 'lan')).toBe('0')
+    // Tarmoq oldindan yoqilgan bo'lsa, panel o'chirilganda tegilmaydi
+    auth.setValue(db, 'lan', '1')
+    await call(admin, 'kitchen.setEnabled', [true])
+    await call(admin, 'kitchen.setEnabled', [false])
+    expect(auth.getValue(db, 'lan')).toBe('1')
+    expect(applied).toBe(4)
+    await expect(call({ ...admin, remote: true }, 'kitchen.setEnabled', [true])).rejects.toThrow(/asosiy kompyuter/)
+  })
+
   it('PIN bilan kirgan oshxona xodimi faqat oshxona amallarini bajaradi', async () => {
     auth.createUser(db, { login: '', password: '', full_name: 'Aziz', role: 'cashier', pin: '4321', position: 'Oshxonachi' })
     auth.createUser(db, { login: '', password: '', full_name: 'Sotuvchi', role: 'cashier', pin: '5555', position: 'Sotuvchi' })

@@ -1,0 +1,16 @@
+# Oshxona paneli oynasi: bitta ko'chirib yuriladigan exe (o'rnatish shart emas)
+appId: uz.novora.oshxona
+productName: NOVORA Oshxona
+electronVersion: 45.7.0
+directories:
+  app: kitchen-app
+  output: release/oshxona
+files:
+  - main.js
+  - preload.js
+  - offline.html
+  - package.json
+win:
+  target: portable
+portable:
+  artifactName: NOVORA-Oshxona-${version}.${ext}

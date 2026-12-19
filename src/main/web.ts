@@ -54,8 +54,10 @@ function withTemp<T>(fn: (file: string) => T): T {
 export const localAddresses = () => Object.values(networkInterfaces()).flat()
   .filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
 
+// Tarmoq sozlamasi o'zgarganda server qayta ochiladi: kirgan foydalanuvchilar chiqib ketmasligi uchun seanslar saqlanadi
+const sessions = new Map<string, Session>()
+
 export function startWeb(o: WebOptions): Server {
-  const sessions = new Map<string, Session>()
   const root = resolve(o.root)
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {

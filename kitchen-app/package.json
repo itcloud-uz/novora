@@ -1,0 +1,9 @@
+{
+  "name": "novora-oshxona",
+  "productName": "NOVORA Oshxona",
+  "version": "1.4.4",
+  "description": "NOVORA oshxona paneli oynasi",
+  "author": "NOVORA",
+  "private": true,
+  "main": "main.js"
+}

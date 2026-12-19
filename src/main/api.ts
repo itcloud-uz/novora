@@ -204,7 +204,20 @@ export function createApi(host: Host) {
     'orders.create': staff((me, o) => fin.createOrder(db(), o, me.id)),
     'orders.start': staff((_, id) => fin.startOrder(db(), id)),
     'orders.deliver': staff((me, id, payment, debt) => fin.deliverOrder(db(), id, payment, me.id, debt)),
-    'kitchen.setEnabled': admin((_, on) => auth.setValue(db(), 'kitchen_on', on ? '1' : '0')),
+    // Boshqa qurilma (planshet, oshxona kompyuteri) ulanishi uchun panel bilan birga tarmoq ham yoqiladi.
+    // Panel o'chirilganda tarmoq faqat shu yerda yoqilgan bo'lsa o'chadi.
+    'kitchen.setEnabled': local(admin((_, on) => {
+      auth.setValue(db(), 'kitchen_on', on ? '1' : '0')
+      const lanOn = auth.getValue(db(), 'lan') === '1'
+      if (on && !lanOn) {
+        auth.setValue(db(), 'lan', '1')
+        auth.setValue(db(), 'lan_by_kitchen', '1')
+      } else if (!on && auth.getValue(db(), 'lan_by_kitchen') === '1') {
+        auth.setValue(db(), 'lan', '0')
+        auth.setValue(db(), 'lan_by_kitchen', '0')
+      }
+      host.applySettings()
+    })),
     'kitchen.orders': staff(() => fin.kitchenOrders(db())),
     'kitchen.products': staff(() => products.kitchenProducts(db())),
     'kitchen.bake': staff((me, id, qty) => products.bake(db(), id, qty, me.id)),

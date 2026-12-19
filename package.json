@@ -12,7 +12,8 @@
     "start": "electron-vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win",
+    "dist:oshxona": "electron-builder --win --config electron-builder.kitchen.yml"
   },
   "build": {
     "appId": "uz.novora.pos",

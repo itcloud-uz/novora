@@ -18,7 +18,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - `src/main/services/*`: auth, shifts, sales, stock, finance, debts, reports, sms, products.
 - `src/main/index.ts` (oyna, zaxira, server), `web.ts`, `tray.ts` (oyna yopilsa trayga tushadi, sayt ishlashda davom etadi), `jobs.ts`, `receipt.ts`.
 - `src/renderer/src/App.tsx`: menyu, Login/PinPad, Kassa qobig'i (`isDesktop` bo'yicha). `pages/*`: sahifalar. `ui.tsx`: umumiy komponentlar.
-- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 121 ta test.
+- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 122 ta test.
 
 ## Qoidalar (qaror qilingan)
 - **Rollar:** `admin` va `cashier` (ekranda «Xodim»). Admin: login+parol, kassaga «Admin kirishi» orqali kiradi. Xodim: faqat PIN (har xodimda noyob; 5 xato = 60 soniya bloklanadi). Xodim yaratilganda login/parol so'ralmaydi (tasodifiy qo'yiladi).
@@ -35,16 +35,17 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - **Mahsulot rasmi:** nomga qarab tayyor surat (`renderer/src/menuPhotos.tsx`, `assets/menu/*.jpg`); nom `shared/names.ts` bilan normallashadi (kirill/lotin/ingliz, yozuv xatosi), qoidalar `shared/photoSlug.ts` da, topilmasa emoji (`shared/emoji.ts`); mahsulotga o'z rasmini ham yuklash mumkin (`products.image`, 128 px JPEG). Kassada ko'rsatish Maxsulotlar bo'limidagi «Rasm» tugmasi bilan (`settings.show_pics`). Admin sayti `out/renderer` dagi tayyor build'dan beriladi: dev rejimda saytni yangilash uchun `npx electron-vite build` kerak.
 - **Yetkazish:** savat sarlavhasidagi «Yetkazish» tugmasi (telefon, manzil, haq; haq jamiga qo'shiladi, `sales.kind/contact_phone/address/delivery_fee`).
 - **Kassada «Buyurtma»** (Sotuv | Cheklar | Buyurtma tabi): savatdagi mahsulotlar telefon bilan to'lovsiz zakaz qilib saqlanadi (`orders.create`, avans 0), alohida bo'limda ro'yxat, ustiga bosilsa to'lov (`OrderPay.tsx`), «Atmen» bekor qiladi (xodim ham). Atmen qilingan buyurtmalar (`orders.cancelled_at/by`) kassadagi Cheklar ro'yxatida (`pos.cancelledOrders`) va saytda Moliya → Sotuvlarda (`sales.cancelledOrders`, savdoga qo'shilmaydi) ham ko'rinadi. Buyurtmaga izoh (`orders.note`) yoziladi. Tayyor qoldiq buyurtmada band qilinmaydi, to'lov paytida tekshiriladi.
-- **Oshxona paneli** (`http://localhost:3000/oshxona`, `pages/Kitchen.tsx`): alohida sahifa, xodim PIN bilan kiradi (`kitchen.pin`, `X-Panel: kitchen` sarlavhasi va alohida `novora_k` cookie), faqat `kitchen.*` amallari. Zakaz holatlari: yangi → tayyorlanmoqda → tayyor → topshirildi. Narx va telefon oshxonaga ko'rsatilmaydi. Panel ixtiyoriy: Xodimlar sahifasidagi tugma (`settings.kitchen_on`, standart o'chiq); o'chiq bo'lsa zakazlar avvalgidek kassada. Kirish faqat lavozimi «Oshxonachi» xodimga (`auth.isCook`). Omborda yetmasa kartochkada ogohlantirish (`KitchenOrder.shortage`), «Tayyor»da tasdiq so'raladi; ombordan ayirish hamon to'lov paytida. «Pishirish» tabi: oldindan pishiriladigan mahsulotlar va «Pishirildi» tugmasi (`kitchen.products`, `kitchen.bake`).
+- **Oshxona paneli** (`http://localhost:3000/oshxona`, `pages/Kitchen.tsx`): alohida sahifa, xodim PIN bilan kiradi (`kitchen.pin`, `X-Panel: kitchen` sarlavhasi va alohida `novora_k` cookie), faqat `kitchen.*` amallari. Zakaz holatlari: yangi → tayyorlanmoqda → tayyor → topshirildi. Narx va telefon oshxonaga ko'rsatilmaydi. Panel ixtiyoriy: Xodimlar sahifasidagi tugma (`settings.kitchen_on`, standart o'chiq; yoqilganda `lan` ham yoqiladi, faqat asosiy kompyuterdan); o'chiq bo'lsa zakazlar avvalgidek kassada. Kirish faqat lavozimi «Oshxonachi» xodimga (`auth.isCook`). Omborda yetmasa kartochkada ogohlantirish (`KitchenOrder.shortage`), «Tayyor»da tasdiq so'raladi; ombordan ayirish hamon to'lov paytida. «Pishirish» tabi: oldindan pishiriladigan mahsulotlar va «Pishirildi» tugmasi (`kitchen.products`, `kitchen.bake`).
 - SMS (Eskiz) mavzusi **keyinga surilgan**, kodi bor, sinalmagan.
 
 ## Buyruqlar
 ```powershell
 npm install
 npx tsc --noEmit            # tur tekshiruvi
-npx vitest run              # 121 ta test
+npx vitest run              # 122 ta test
 npm run dev                 # ishlab chiqish
 $env:CSC_IDENTITY_AUTO_DISCOVERY='false'; npm run dist   # release\NOVORA-Setup-X.Y.Z.exe va release\win-unpacked\NOVORA.exe
+npm run dist:oshxona        # release\oshxona\NOVORA-Oshxona-X.Y.Z.exe (kitchen-app/: /oshxona sahifasi alohida oynada, manzil server.txt da)
 ```
 Test/muhit o'zgaruvchilari: `NOVORA_DATA` (ma'lumot papkasi), `NOVORA_PORT` (standart 3000), `NOVORA_TELEGRAM_API`, `NOVORA_ESKIZ_API` (soxta serverlar uchun).
 
