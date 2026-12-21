@@ -6,7 +6,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Pos } from './pages/Pos'
 import { Products } from './pages/Products'
 import { Stock } from './pages/Stock'
-import { Finance } from './pages/Finance'
+import { Finance, Sales } from './pages/Finance'
 import { StaffPage } from './pages/Staff'
 import { Suppliers } from './pages/Suppliers'
 import { CashPage } from './pages/CashFlow'
@@ -19,7 +19,8 @@ const PAGES = [
   { id: 'suppliers', title: "Ta'minotchilar", roles: ['admin'], view: Suppliers },
   { id: 'cash', title: 'Kassa', roles: ['admin'], view: CashPage },
   { id: 'finance', title: 'Moliya', roles: ['admin'], view: Finance },
-  { id: 'staff', title: 'Xodimlar', roles: ['admin'], view: StaffPage }
+  { id: 'staff', title: 'Xodimlar', roles: ['admin'], view: StaffPage },
+  { id: 'sales', title: 'Sotuvlar', roles: ['admin'], view: Sales }
 ] as const
 
 // Exe — xodimlarning kundalik ishi; qolgan bo'limlar saytda (zakazlar Moliya, kassirlar hisobi Moliya ichida)

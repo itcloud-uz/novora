@@ -12,11 +12,10 @@ import { ReceiptModal } from './Pos'
 import { Cashiers } from './Shift'
 import { Days, Panel, PeriodSelect, Row } from './Panel'
 
-type Tab = 'sales' | 'cashiers' | 'orders' | 'expenses' | 'debts' | 'payroll'
+type Tab = 'cashiers' | 'orders' | 'expenses' | 'debts' | 'payroll'
 
 /** Moliya bo'limlari: nomi va chiziqli ikonkasi (SVG yo'li). */
 const SECTIONS: [Tab, string, string][] = [
-  ['sales', 'Sotuvlar', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
   ['cashiers', 'Kassirlar', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
   ['payroll', 'Ish haqi', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
   ['orders', 'Zakazlar', 'M4 21h16M5 21v-8h14v8M5 16c2 2 3-2 5 0s3 2 4 0 3 2 5 0M12 13V9M12 6V4'],
@@ -26,7 +25,7 @@ const SECTIONS: [Tab, string, string][] = [
 
 const KIND = { zal: '', yetkazish: 'Yetkazish' }
 export function Finance({ startDebts }: { startDebts?: boolean }) {
-  const [tab, setTab] = useState<Tab>(startDebts ? 'debts' : 'sales')
+  const [tab, setTab] = useState<Tab>(startDebts ? 'debts' : 'cashiers')
   return (
     <section>
       <header className="page">
@@ -40,7 +39,6 @@ export function Finance({ startDebts }: { startDebts?: boolean }) {
           </button>
         ))}
       </div>
-      {tab === 'sales' && <SalesTab />}
       {tab === 'cashiers' && <Cashiers />}
       {tab === 'payroll' && <Payroll />}
       {tab === 'orders' && <Orders admin />}
@@ -50,7 +48,7 @@ export function Finance({ startDebts }: { startDebts?: boolean }) {
   )
 }
 
-function SalesTab() {
+export function Sales() {
   const [range, setRange] = useState(rangeOf('oy'))
   const [pay, setPay] = useState('hammasi')
   const [all] = useData<Sale[]>([], 'sales.range', range.from, range.to)
@@ -68,7 +66,7 @@ function SalesTab() {
   ].sort((a, b) => b.time.localeCompare(a.time))
   const orderGoods = (o: CancelledOrder) => o.items.map((i) => `${i.name} (${fmtSold(i.qty, i.sale_type)})`).join(', ')
   return (
-    <>
+    <section>
       <Panel title="Sotuvlar" empty={!rows.length && "Bu davrda sotuv yo'q."}
         stats={[['Savdo', fmtMoney(sum(sales))], ['Cheklar', `${count} ta`], ["O'rtacha chek", fmtMoney(count ? sum(sales) / count : 0)]]}
         tools={<>
@@ -96,7 +94,7 @@ function SalesTab() {
         )} />
       </Panel>
       {receipt !== null && <ReceiptModal id={receipt} onClose={() => setReceipt(null)} />}
-    </>
+    </section>
   )
 }
 
