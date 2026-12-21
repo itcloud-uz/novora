@@ -4,6 +4,7 @@ import type { CancelledOrder,
 } from '../../../shared/types'
 import { fmtMoney, fmtSold, lineTotal, toBase } from '../../../shared/units'
 import { api, exportCsv, Field, Input, isoDate, Modal, money, Num, num, rangeOf, useAction, useData, useUi } from '../ui'
+import { CashFlow } from './CashFlow'
 import { Debtors } from './Debtors'
 import { DebtForm } from './Payment'
 import { Deliver } from './OrderPay'
@@ -12,10 +13,11 @@ import { ReceiptModal } from './Pos'
 import { Cashiers } from './Shift'
 import { Days, Panel, PeriodSelect, Row } from './Panel'
 
-type Tab = 'cashiers' | 'orders' | 'expenses' | 'debts' | 'payroll'
+type Tab = 'cash' | 'cashiers' | 'orders' | 'expenses' | 'debts' | 'payroll'
 
 /** Moliya bo'limlari: nomi va chiziqli ikonkasi (SVG yo'li). */
 const SECTIONS: [Tab, string, string][] = [
+  ['cash', 'Kassa', 'M3 7h16a1 1 0 0 1 1 1v11H4a1 1 0 0 1-1-1zM3 7l2-3h12v3M16 13h2'],
   ['cashiers', 'Kassirlar', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
   ['payroll', 'Ish haqi', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
   ['orders', 'Zakazlar', 'M4 21h16M5 21v-8h14v8M5 16c2 2 3-2 5 0s3 2 4 0 3 2 5 0M12 13V9M12 6V4'],
@@ -25,7 +27,7 @@ const SECTIONS: [Tab, string, string][] = [
 
 const KIND = { zal: '', yetkazish: 'Yetkazish' }
 export function Finance({ startDebts }: { startDebts?: boolean }) {
-  const [tab, setTab] = useState<Tab>(startDebts ? 'debts' : 'cashiers')
+  const [tab, setTab] = useState<Tab>(startDebts ? 'debts' : 'cash')
   return (
     <section>
       <header className="page">
@@ -39,6 +41,7 @@ export function Finance({ startDebts }: { startDebts?: boolean }) {
           </button>
         ))}
       </div>
+      {tab === 'cash' && <CashFlow />}
       {tab === 'cashiers' && <Cashiers />}
       {tab === 'payroll' && <Payroll />}
       {tab === 'orders' && <Orders admin />}

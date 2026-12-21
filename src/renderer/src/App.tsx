@@ -9,7 +9,6 @@ import { Stock } from './pages/Stock'
 import { Finance, Sales } from './pages/Finance'
 import { StaffPage } from './pages/Staff'
 import { Suppliers } from './pages/Suppliers'
-import { CashPage } from './pages/CashFlow'
 
 const PAGES = [
   { id: 'dashboard', title: 'Dashboard', roles: ['admin'], view: Dashboard },
@@ -17,7 +16,6 @@ const PAGES = [
   { id: 'products', title: 'Maxsulotlar', roles: ['admin'], view: Products },
   { id: 'stock', title: 'Ombor', roles: ['admin'], view: Stock },
   { id: 'suppliers', title: "Ta'minotchilar", roles: ['admin'], view: Suppliers },
-  { id: 'cash', title: 'Kassa', roles: ['admin'], view: CashPage },
   { id: 'finance', title: 'Moliya', roles: ['admin'], view: Finance },
   { id: 'staff', title: 'Xodimlar', roles: ['admin'], view: StaffPage },
   { id: 'sales', title: 'Sotuvlar', roles: ['admin'], view: Sales }

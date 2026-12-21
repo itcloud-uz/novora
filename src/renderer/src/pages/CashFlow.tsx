@@ -23,17 +23,8 @@ const sourceOf = (e: CashEntry) => e.source !== 'qolda' ? SOURCE[e.source] ?? e.
 const noteOf = (e: CashEntry) => [e.supplier_name || e.party, e.note].filter(Boolean).join(': ')
 
 /** Hisoblar (plastik kartalar), barcha pul harakati tarixi va qo'lda kirim/chiqim. */
-/** Saytdagi «Kassa» bo'limi: pul hisoblari va kirim-chiqim. */
-export function CashPage() {
-  return (
-    <section>
-      <header className="page"><h1>Kassa</h1></header>
-      <CashFlow />
-    </section>
-  )
-}
-
-function CashFlow() {
+/** Moliya → Kassa: pul hisoblari va kirim-chiqim. */
+export function CashFlow() {
   const [range, setRange] = useState(rangeOf('oy'))
   const [side, setSide] = useState<'hammasi' | 'kirim' | 'chiqim'>('hammasi')
   const [account, setAccount] = useState<'hammasi' | 'naqd' | 'karta'>('hammasi')
