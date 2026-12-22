@@ -129,7 +129,7 @@ export function createApi(host: Host) {
     'stock.purchaseUpdate': admin((_, id, qty, unit, price, extra) => stock.updatePurchase(db(), id, qty, unit, price, extra)),
     'stock.purchases': admin((_, from, to) => stock.purchaseHistory(db(), from, to)),
     'stock.lastPurchase': admin((_, id) => stock.lastPurchase(db(), id)),
-    'stock.update': admin((_, id, name, min) => stock.updateIngredient(db(), id, name, min)),
+    'stock.update': admin((_, id, name) => stock.updateIngredient(db(), id, name)),
     'stock.archive': admin((_, id) => stock.archiveIngredient(db(), id)),
     'stock.movements': admin((_, id) => stock.movements(db(), id)),
     'suppliers.list': admin(() => money.listSuppliers(db())),

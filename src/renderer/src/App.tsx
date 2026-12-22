@@ -228,7 +228,7 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
   )
 }
 
-/** Kam qolgan xomashyo, muddati kelgan qarz, zakaz va tayyor mahsulot haqida eslatma. */
+/** Tugagan xomashyo, muddati kelgan qarz, zakaz va tayyor mahsulot haqida eslatma. */
 function Alerts({ role, onOpen }: { role: Role; onOpen: (page: string) => void }) {
   return (
     <div className="alerts">
@@ -265,11 +265,9 @@ function DueWork({ role, onOpen }: { role: Role; onOpen: (page: string) => void 
 function LowStock({ onOpen }: { onOpen: () => void }) {
   const [low] = useData<Ingredient[]>([], 'stock.low')
   if (!low.length) return null
-  const out = low.filter((i) => i.status === 'out')
   return (
-    <button className={`alert ${out.length ? 'bad' : 'warn'}`} onClick={onOpen}>
-      ⚠ Omborda {out.length > 0 && `tugagan: ${out.map((i) => i.name).join(', ')}. `}
-      {low.length > out.length && `kam qolgan: ${low.filter((i) => i.status === 'low').map((i) => i.name).join(', ')}`}
+    <button className="alert bad" onClick={onOpen}>
+      ⚠ Omborda tugagan: {low.map((i) => i.name).join(', ')}
     </button>
   )
 }

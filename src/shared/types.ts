@@ -30,8 +30,8 @@ export interface PayrollRow {
 export interface AuthState { needsSetup: boolean; user: User | null }
 
 export interface Ingredient {
-  id: number; name: string; unit: BaseUnit; qty: number; stock_value: number; min_qty: number
-  created_at: string; last_purchase: string | null; status: 'ok' | 'low' | 'out'
+  id: number; name: string; unit: BaseUnit; qty: number; stock_value: number
+  created_at: string; last_purchase: string | null; status: 'ok' | 'out'
 }
 
 export interface Movement {
@@ -190,7 +190,7 @@ export interface Alerts {
   orders: { overdue: number; today: number }
 }
 
-export interface ShoppingRow { name: string; unit: BaseUnit; qty: number; min_qty: number; used: number; buy: number; cost: number }
+export interface ShoppingRow { name: string; unit: BaseUnit; qty: number; used: number; buy: number; cost: number }
 
 export interface Customer { key: string; name: string; phone: string; orders: number; spent: number; debt: number; last: string }
 export interface CustomerEvent { date: string; kind: string; amount: number; info: string }
@@ -198,7 +198,7 @@ export interface CustomerEvent { date: string; kind: string; amount: number; inf
 export interface Attendance { id: number; user_name: string; came_at: string; left_at: string | null }
 
 export interface PurchaseInput {
-  name: string; qty: number; unit: InputUnit; price: number; priceMode: 'unit' | 'total'; min?: number; method: PayMethod | 'nasiya'; supplier_id?: number | null
+  name: string; qty: number; unit: InputUnit; price: number; priceMode: 'unit' | 'total'; method: PayMethod | 'nasiya'; supplier_id?: number | null
 }
 
 export type CashCategory = 'qarzdor' | 'boshlangich' | 'taminotchi' | 'ijara' | 'kommunal' | 'oylik' | 'boshqa'

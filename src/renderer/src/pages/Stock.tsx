@@ -24,17 +24,16 @@ export function Stock() {
         <h1>Ombor</h1>
         <Input placeholder="Qidirish..." value={search} onValue={setSearch} />
         <button onClick={() => setShopping(true)}>Xaridlar</button>
-        <button onClick={() => exportCsv('ombor', ['Xomashyo', 'Qoldiq', "O'lchov", 'Minimal', 'Qiymati'],
-          shown.map((i) => [i.name, i.qty / factor(bigUnit(i)), bigUnit(i), i.min_qty / factor(bigUnit(i)), i.stock_value]))}>Excel'ga chiqarish</button>
+        <button onClick={() => exportCsv('ombor', ['Xomashyo', 'Qoldiq', "O'lchov", 'Qiymati'],
+          shown.map((i) => [i.name, i.qty / factor(bigUnit(i)), bigUnit(i), i.stock_value]))}>Excel'ga chiqarish</button>
         <button className="primary" onClick={() => setAdding({})}>+ Qo'shish</button>
       </header>
-      <Table head={['Xomashyo', 'Qoldiq', 'Minimal chegara', "O'rtacha narx", 'Qiymati', 'Oxirgi kirim', '']}
+      <Table head={['Xomashyo', 'Qoldiq', "O'rtacha narx", 'Qiymati', 'Oxirgi kirim', '']}
         empty="Ombor bo'sh. «+ Qo'shish» tugmasi bilan xomashyo kiriting.">
         {shown.map((i) => (
-          <tr key={i.id} className={i.status === 'out' ? 'bad' : i.status === 'low' ? 'warn' : ''}>
+          <tr key={i.id} className={i.status === 'out' ? 'bad' : ''}>
             <td>{i.name}</td>
-            <td><b>{fmtQty(i.qty, i.unit)}</b> {i.status === 'out' ? <span className="badge bad">tugagan</span> : i.status === 'low' && <span className="badge warn">kam</span>}</td>
-            <td>{fmtQty(i.min_qty, i.unit)}</td>
+            <td><b>{fmtQty(i.qty, i.unit)}</b> {i.status === 'out' && <span className="badge bad">tugagan</span>}</td>
             <td>{i.qty > 0 ? `${fmtMoney((i.stock_value / i.qty) * factor(bigUnit(i)))} / ${bigUnit(i)}` : '—'}</td>
             <td>{fmtMoney(i.stock_value)}</td>
             <td>{i.last_purchase?.slice(0, 16) ?? '—'}</td>
@@ -66,7 +65,6 @@ function PurchaseForm({ item, items, onClose }: { item?: Ingredient; items: Ingr
   const [method, setMethod] = useState<PayMethod | 'nasiya'>('naqd')
   const [suppliers] = useData<Supplier[]>([], 'suppliers.list')
   const [supplier, setSupplier] = useState(0)
-  const [min, setMin] = useState('')
   const { act, busy } = useAction()
   const name = choice === OTHER ? custom : choice
   const existing = items.find((i) => i.name.toLowerCase() === name.trim().toLowerCase())
@@ -77,7 +75,7 @@ function PurchaseForm({ item, items, onClose }: { item?: Ingredient; items: Ingr
   const save = async (e: FormEvent) => {
     e.preventDefault()
     const ok = await act(() => api('stock.purchase', {
-      name, qty: num(qty), unit: current, price: money(price), priceMode, method, min: min ? num(min) : undefined,
+      name, qty: num(qty), unit: current, price: money(price), priceMode, method,
       supplier_id: supplier || null
     }), 'Kirim saqlandi')
     if (ok) onClose()
@@ -168,9 +166,6 @@ function PurchaseForm({ item, items, onClose }: { item?: Ingredient; items: Ingr
           </Field>
           {supplierField}
           {methodField}
-          <Field label={`Minimal chegara (${current})`}>
-            <Num value={min} onValue={setMin} placeholder={existing ? String(existing.min_qty / factor(current)) : '0'} />
-          </Field>
         </div>
         <p className="muted">Sana va vaqt avtomatik yoziladi.</p>
         {actions}
@@ -179,7 +174,7 @@ function PurchaseForm({ item, items, onClose }: { item?: Ingredient; items: Ingr
   )
 }
 
-/** Kirim oynasi kabi to'liq tahrirlash: nom, minimal chegara va oxirgi kirimning hamma maydoni. */
+/** Kirim oynasi kabi to'liq tahrirlash: nom va oxirgi kirimning hamma maydoni. */
 function EditForm({ item, onClose }: { item: Ingredient; onClose: () => void }) {
   const [last] = useData<LastPurchase | null | undefined>(undefined, 'stock.lastPurchase', item.id)
   if (last === undefined) return null
@@ -199,7 +194,6 @@ function EditFields({ item, last, onClose }: { item: Ingredient; last: LastPurch
     }
   })
   const [name, setName] = useState(item.name)
-  const [min, setMin] = useState(String(item.min_qty / factor(big)))
   const [qty, setQty] = useState(first.qty)
   const [unit, setUnit] = useState<InputUnit>(first.unit)
   const [price, setPrice] = useState(first.price)
@@ -218,7 +212,7 @@ function EditFields({ item, last, onClose }: { item: Ingredient; last: LastPurch
       if (last && changed) {
         await api('stock.purchaseUpdate', last.id, num(qty), unit, money(price), { priceMode, supplier_id: supplier || null, method })
       }
-      await api('stock.update', item.id, name, toBase(num(min || '0'), big))
+      await api('stock.update', item.id, name)
     }, 'Saqlandi')
     if (ok) onClose()
   }
@@ -260,7 +254,6 @@ function EditFields({ item, last, onClose }: { item: Ingredient; last: LastPurch
               </Field>
             </>
           )}
-          <Field label={`Minimal chegara (${big})`}><Num value={min} onValue={setMin} /></Field>
         </div>
         {last
           ? <p className="muted">Oxirgi kirim: {last.created_at.slice(0, 16)}. Oldingi kirimlar «Tarix»da tahrirlanadi.</p>
@@ -371,7 +364,7 @@ function ToBuy() {
   const [rows] = useData<ShoppingRow[]>([], 'shopping.list')
   return (
     <>
-      <p className="muted">Minimal chegaradan past yoki oxirgi 7 kunlik sarfga yetmaydigan xomashyolar. Narx oxirgi kirimga qarab taxmin qilingan.</p>
+      <p className="muted">Qoldig'i oxirgi 7 kunlik sarfga yetmaydigan xomashyolar. Narx oxirgi kirimga qarab taxmin qilingan.</p>
       <Table head={['Xomashyo', 'Bor', '7 kunda sarf', 'Olish kerak', 'Taxminiy narx']} empty="Hozircha hech narsa kerak emas">
         {rows.map((r) => (
           <tr key={r.name}>

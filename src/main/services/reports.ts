@@ -23,19 +23,17 @@ export function alerts(db: DB): Alerts {
   return { expiring, orders: { overdue: open.filter((o) => o.ready_date < t).length, today: open.filter((o) => o.ready_date === t).length } }
 }
 
-/** Sotib olish kerak bo'lganlar: chegaradan past yoki haftalik sarfga yetmaydiganlar. */
+/** Sotib olish kerak bo'lganlar: qoldig'i haftalik sarfga yetmaydiganlar. */
 export function shoppingList(db: DB): ShoppingRow[] {
   const since = addDays(-6)
   return listIngredients(db).flatMap((i) => {
     const { used } = get<{ used: number }>(db, `SELECT COALESCE(-SUM(qty),0) AS used FROM stock_movements
       WHERE ingredient_id = ? AND qty < 0 AND reason IN ('pishirish','sotuv') AND substr(created_at,1,10) >= ?`, i.id, since)!
-    const short = i.qty <= i.min_qty || i.qty < used
-    // Maqsad: bir haftalik sarf ustiga minimal zaxira (kamida chegaraning ikki barobari)
-    const buy = short ? Math.max(i.min_qty * 2 - i.qty, i.min_qty + used - i.qty, 0) : 0
+    const buy = Math.max(used - i.qty, 0)
     if (!buy) return []
     const last = get<{ qty: number; total_cost: number }>(db,
       'SELECT qty, total_cost FROM purchases WHERE ingredient_id = ? AND cancelled_at IS NULL ORDER BY id DESC LIMIT 1', i.id)
-    return [{ name: i.name, unit: i.unit, qty: i.qty, min_qty: i.min_qty, used, buy, cost: last ? Math.round((last.total_cost / last.qty) * buy) : 0 }]
+    return [{ name: i.name, unit: i.unit, qty: i.qty, used, buy, cost: last ? Math.round((last.total_cost / last.qty) * buy) : 0 }]
   })
 }
 
@@ -120,7 +118,7 @@ export function dailyReport(db: DB, shop: string): string {
   ]
   const shortage = get<{ v: number | null }>(db, 'SELECT SUM(counted - expected) AS v FROM shifts WHERE closed_at IS NOT NULL AND substr(closed_at,1,10) = ?', t)!.v
   if (shortage !== null) lines.push(shortage === 0 ? 'Kassa: mos keldi' : `Kassa: ${shortage < 0 ? 'kamomad' : 'ortiqcha'} ${fmtMoney(Math.abs(shortage))}`)
-  if (d.low.length) lines.push('', 'Kam qolgan:', ...d.low.map((i) => `- ${i.name}: ${fmtQty(i.qty, i.unit)}`))
+  if (d.low.length) lines.push('', 'Tugagan:', ...d.low.map((i) => `- ${i.name}: ${fmtQty(i.qty, i.unit)}`))
   if (a.expiring.length) lines.push('', 'Muddati tugayotgan:', ...a.expiring.map((e) => `- ${e.name}: ${fmtSold(e.qty, e.sale_type)} (${e.expires})`))
   const tomorrow = listOrders(db).filter((o) => o.ready_date === addDays(1) && (o.status === 'yangi' || o.status === 'tayyorlanmoqda' || o.status === 'tayyor'))
   if (tomorrow.length) lines.push('', 'Ertangi zakazlar:', ...tomorrow.map((o) => `- ${o.ready_time} ${o.customer_name}, ${o.phone}`))

@@ -5,7 +5,7 @@ import { baseOf, factor, fmtQty, toBase, type BaseUnit, type InputUnit } from '.
 export function listIngredients(db: DB): Ingredient[] {
   return all<Ingredient>(db, `
     SELECT i.*, (SELECT MAX(created_at) FROM purchases WHERE ingredient_id = i.id) AS last_purchase,
-      CASE WHEN qty = 0 THEN 'out' WHEN qty <= min_qty THEN 'low' ELSE 'ok' END AS status
+      CASE WHEN qty = 0 THEN 'out' ELSE 'ok' END AS status
     FROM ingredients i WHERE archived = 0 ORDER BY name`)
 }
 
@@ -24,15 +24,13 @@ export function addPurchase(db: DB, p: PurchaseInput, userId: number): void {
   check(!p.supplier_id || supplier, "Ta'minotchi topilmadi")
   check(p.method !== 'nasiya' || supplier, "Nasiyaga olish uchun ta'minotchini tanlang")
   const total = p.priceMode === 'total' ? p.price : Math.round((p.price * qty) / factor(p.unit))
-  const min = p.min === undefined ? undefined : toBase(p.min, p.unit)
-  check(min === undefined || isAmount(min), "Minimal chegara noto'g'ri")
   tx(db, () => {
     const time = now()
     const found = listIngredients(db).find((i) => i.name.toLowerCase() === name.toLowerCase())
     check(!found || found.unit === unit, `"${name}" omborda ${found?.unit} o'lchovida yuritiladi`)
     const id = found?.id ?? run(db, 'INSERT INTO ingredients (name, unit, created_at) VALUES (?,?,?)', name, unit, time)
-    run(db, 'UPDATE ingredients SET qty = qty + ?, stock_value = stock_value + ?, min_qty = COALESCE(?, min_qty) WHERE id = ?',
-      qty, total, min ?? null, id)
+    run(db, 'UPDATE ingredients SET qty = qty + ?, stock_value = stock_value + ? WHERE id = ?',
+      qty, total, id)
     const pid = run(db, 'INSERT INTO purchases (ingredient_id, qty, total_cost, user_id, created_at, method, supplier_id) VALUES (?,?,?,?,?,?,?)',
       id, qty, total, userId, time, p.method, p.supplier_id || null)
     move(db, id, qty, total, 'xarid', 'purchase', pid, userId)
@@ -44,11 +42,10 @@ export function addPurchase(db: DB, p: PurchaseInput, userId: number): void {
   })
 }
 
-export function updateIngredient(db: DB, id: number, name: string, min: number): void {
+export function updateIngredient(db: DB, id: number, name: string): void {
   check(name.trim(), 'Nomini kiriting')
-  check(isAmount(min), "Minimal chegara noto'g'ri")
   check(!listIngredients(db).some((i) => i.id !== id && i.name.toLowerCase() === name.trim().toLowerCase()), 'Bunday nom bor')
-  run(db, 'UPDATE ingredients SET name = ?, min_qty = ? WHERE id = ?', name.trim(), min, id)
+  run(db, 'UPDATE ingredients SET name = ? WHERE id = ?', name.trim(), id)
 }
 
 export function archiveIngredient(db: DB, id: number): void {

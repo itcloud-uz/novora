@@ -80,11 +80,11 @@ export function Dashboard() {
 
       <div className="two">
         <div className="panel">
-          <h3>Kam qolgan xomashyolar</h3>
-          <Table head={['Xomashyo', 'Qoldiq', 'Minimal']} empty="Hammasi yetarli">
+          <h3>Tugagan xomashyolar</h3>
+          <Table head={['Xomashyo', 'Qoldiq']} empty="Hammasi yetarli">
             {d.low.map((i) => (
-              <tr key={i.id} className={i.status === 'out' ? 'bad' : 'warn'}>
-                <td>{i.name}</td><td>{fmtQty(i.qty, i.unit)}{i.status === 'out' && ' (tugagan)'}</td><td>{fmtQty(i.min_qty, i.unit)}</td>
+              <tr key={i.id} className="bad">
+                <td>{i.name}</td><td>{fmtQty(i.qty, i.unit)}</td>
               </tr>
             ))}
           </Table>

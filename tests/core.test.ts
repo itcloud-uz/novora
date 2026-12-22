@@ -53,10 +53,6 @@ describe('ombor', () => {
     expect(cash()).toBe(-205000)
     expect(dash().expenses).toBe(0) // xarid foydadan alohida ayirilmaydi
   })
-  it('kam qoldiqni belgilaydi', () => {
-    stock.updateIngredient(db, ing('sut').id, 'sut', 5000)
-    expect(ing('sut').status).toBe('low')
-  })
   it("boshqa o'lchov birligini rad etadi", () => {
     expect(() => stock.addPurchase(db, { name: 'un', qty: 1, unit: 'dona', price: 1, priceMode: 'unit', method: 'naqd' }, U)).toThrow()
   })
@@ -268,13 +264,16 @@ describe('yangi imkoniyatlar', () => {
     expect(() => shifts.closeShift(db, 0, '', U, true)).toThrow()
   })
 
-  it('muddat, xarid ro\'yxati va mijozlar', () => {
+  it('xarid ro\'yxati haftalik sarfdan hisoblanadi', () => {
+    sell('kofe', 6) // 1200 ml sarflandi, 800 ml qoldi
+    expect(reports.shoppingList(db)).toMatchObject([{ name: 'sut', buy: 400 }])
+  })
+
+  it('muddat va mijozlar', () => {
     const p = prod('san-sebastyan')
     products.saveProduct(db, { ...p, shelf_days: 1 })
     products.bake(db, p.id, 1, U)
     expect(reports.alerts(db).expiring[0]).toMatchObject({ name: 'san-sebastyan', expired: false })
-    stock.updateIngredient(db, ing('sut').id, 'sut', 3000)
-    expect(reports.shoppingList(db)).toMatchObject([{ name: 'sut', buy: 4000 }])
     sales.createSale(db, { lines: kofe(3), payment: 'nasiya', debt: debtor }, U)
     fin.createOrder(db, { customer_name: 'Ali', phone: '90 123-45-67', ready_date: today(), advance: 0, method: 'naqd', lines: kofe(1) }, U)
     expect(reports.customers(db)).toMatchObject([{ orders: 1, spent: 45000, debt: 35000 }])
