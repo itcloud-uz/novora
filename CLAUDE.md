@@ -18,7 +18,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - `src/main/services/*`: auth, shifts, sales, stock, finance, debts, reports, sms, products.
 - `src/main/index.ts` (oyna, zaxira, server), `web.ts`, `tray.ts` (oyna yopilsa trayga tushadi, sayt ishlashda davom etadi), `jobs.ts`, `receipt.ts`.
 - `src/renderer/src/App.tsx`: menyu, Login/PinPad, Kassa qobig'i (`isDesktop` bo'yicha). `pages/*`: sahifalar. `ui.tsx`: umumiy komponentlar.
-- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 122 ta test.
+- `src/shared/types.ts`: umumiy turlar. `tests/core.test.ts`: 123 ta test.
 
 ## Qoidalar (qaror qilingan)
 - **Rollar:** `admin` va `cashier` (ekranda «Xodim»). Admin: login+parol, kassaga «Admin kirishi» orqali kiradi. Xodim: faqat PIN (har xodimda noyob; 5 xato = 60 soniya bloklanadi). Xodim yaratilganda login/parol so'ralmaydi (tasodifiy qo'yiladi).
@@ -29,7 +29,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 - Adminlar xodimlar ro'yxatida/PIN ekranida ko'rinmaydi. Sozlamalar sahifasi menyudan olingan (fayli qolgan, `Settings.tsx`), Mijozlar ham (`Customers.tsx`).
 - **Ta'minotchilar** (menyu): kirimda ta'minotchi tanlanadi; `nasiya` kirim kassaga tegmaydi, to'lov shu bo'limda. **Pul qarzi**: mahsulotsiz berilgan/olingan pul; alohida ro'yxati menyuda yo'q (`Loans.tsx` qolgan), Kirim-chiqimdan yoziladi va to'lanadi. **Kirim-chiqim** (Moliya → Kassa tabi, `CashFlow`): barcha `cash_entries` va qo'lda kirim/chiqim (`source='qolda'`, foyda hisobiga faqat ijara/kommunal/oylik chiqimi kiradi). Qo'lda yozuvda turi (qarzdorlar: mijoz/pul qarzi to'lovi yoki yangi qarz, `ref`/`ref_id`; ta'minotchi tanlanadi: kirim qarzni oshiradi, chiqim kamaytiradi), hisob (naqd/karta), sana-soat bor va tahrirlanadi; o'zgarishlar `cash_log` da saqlanadi. Sahifa: kartalar va kunlar bo'yicha tarix (har amalda hisob qoldig'i). Tepasida plastik karta ko'rinishida naqd, karta, olgan/bergan qarzlar (qizil), korxona balansi va ta'minotchilar (`money.summary`). Mantiq `services/money.ts` da.
 - **Ish haqi** (`services/payroll.ts`, Moliya → Ish haqi): xodimda `pay_type` = oylik | soat | foiz | dona (sotilgan har donaga `item_rate`, vaznli qator = 1 dona). Soatbay: PIN bilan kirgandan «Ishni tugatish»gacha (bugun ochig'i hozirgacha; oldingi kundan qolgani «tugatilmagan», 0). Foizli: o'z sotuvlari jamidan %. Stavka `attendance.rate` va `sales.staff_percent` / `sales.staff_item` ga yoziladi, o'zgarsa tarix siljimaydi.
-- **Moliya → Qarzdorlik** (`Debtors.tsx`, `services/debtors.ts`): qarzdor kartochkasi (ism, telefon, manzil), ombor mahsulotini berdik/oldik (kg, litr, dona; ombor o'zgaradi), to'lovlar, tahrirlash. Kassadagi nasiya telefon bo'yicha kartochkaga bog'lanadi. Ro'yxat ikki ustun (biz qarzmiz / bizga qarz), yopilgan hisobda yashil ✓. Menyudagi alohida «Qarzdorlik» bo'limi olib tashlangan (`Debts.tsx` qolgan: `DebtModal`, `AddDebt` ishlatiladi).
+- **Moliya → Qarzdorlik** (`Debtors.tsx`, `services/debtors.ts`): qarzdor kartochkasi (ism, telefon, manzil), ombor mahsulotini berdik/oldik (kg, litr, dona; ombor o'zgaradi), to'lovlar, tahrirlash. Kassadagi nasiya telefon bo'yicha kartochkaga bog'lanadi. Ro'yxat ikki ustun (biz qarzmiz / bizga qarz), yopilgan hisobda yashil ✓. Ta'minotchidan qarz (nasiya kirim mahsulotlari, `Supplier.owed`) ham shu jadvallarda ko'rinadi, to'lov Ta'minotchi oynasi (`Suppliers.Detail`) orqali. Menyudagi alohida «Qarzdorlik» bo'limi olib tashlangan (`Debts.tsx` qolgan: `DebtModal`, `AddDebt` ishlatiladi).
 - Kassa chap-o'ng bo'linishi: o'ngda savat ikkiga bo'lingan (tepa: jami, raqamli klaviatura, ostida kichik Naqd/Karta/Nasiya; past: tanlangan mahsulotlar). Klaviatura tanlangan mahsulot miqdoriga (vaznda: nuqtasiz gramm, nuqtali kg) yoki chegirma maydoniga yozadi. Chegirma savatda emas: tepa qatorda «Ishni tugatish»dan keyingi «Chegirma» tugmasi bosilganda maydon chiqadi.
 - **Chegirma** so'mda; eng ko'pi savat jamining `max_discount` foizi (maydonda «N gacha» eslatmasi, ortig'i qirqiladi).
 - **Mahsulot rasmi:** nomga qarab tayyor surat (`renderer/src/menuPhotos.tsx`, `assets/menu/*.jpg`); nom `shared/names.ts` bilan normallashadi (kirill/lotin/ingliz, yozuv xatosi), qoidalar `shared/photoSlug.ts` da, topilmasa emoji (`shared/emoji.ts`); mahsulotga o'z rasmini ham yuklash mumkin (`products.image`, 128 px JPEG). Kassada ko'rsatish Maxsulotlar bo'limidagi «Rasm» tugmasi bilan (`settings.show_pics`). Admin sayti `out/renderer` dagi tayyor build'dan beriladi: dev rejimda saytni yangilash uchun `npx electron-vite build` kerak.
@@ -42,7 +42,7 @@ Electron 45, electron-vite, React 19, TypeScript, recharts, electron-builder (NS
 ```powershell
 npm install
 npx tsc --noEmit            # tur tekshiruvi
-npx vitest run              # 122 ta test
+npx vitest run              # 123 ta test
 npm run dev                 # ishlab chiqish
 $env:CSC_IDENTITY_AUTO_DISCOVERY='false'; npm run dist   # release\NOVORA-Setup-X.Y.Z.exe va release\win-unpacked\NOVORA.exe
 npm run dist:oshxona        # release\oshxona\NOVORA-Oshxona-X.Y.Z.exe (kitchen-app/: /oshxona sahifasi alohida oynada, manzil server.txt da)

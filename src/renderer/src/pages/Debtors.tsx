@@ -1,24 +1,30 @@
 import { useState, type FormEvent } from 'react'
-import { CATALOG, type Debtor, type DebtorDetail, type DebtorOp, type Ingredient, type PayMethod } from '../../../shared/types'
+import { CATALOG, type Debtor, type DebtorDetail, type DebtorOp, type Ingredient, type PayMethod, type Supplier } from '../../../shared/types'
 import { baseOf, factor, fmtMoney, fmtNum, fmtQty, INPUT_UNITS, toBase, type InputUnit } from '../../../shared/units'
 import { api, exportCsv, Field, Input, isoDate, Modal, money, Num, num, useAction, useData, useUi } from '../ui'
 import { DebtModal } from './Debts'
 import { Days, Panel, Row } from './Panel'
+import { Detail as SupplierDetail } from './Suppliers'
 
 const fullName = (d: Debtor) => `${d.first_name} ${d.last_name}`.trim()
 const KIND: Record<DebtorOp['kind'], string> = {
   berdik: 'Biz berdik', oldik: 'Biz oldik', tolov_kirim: "Bizga to'lov", tolov_chiqim: "Biz to'ladik"
 }
 
-/** Moliya → Qarzdorlik: qarzdor kartochkalari, mahsulot qarzi va to'lovlar. */
+/** Moliya → Qarzdorlik: qarzdor kartochkalari, mahsulot qarzi, to'lovlar va ta'minotchilardan qarz. */
 export function Debtors() {
   const [debtors] = useData<Debtor[]>([], 'debtors.list')
+  const [suppliers] = useData<Supplier[]>([], 'suppliers.list')
+  const [supplierId, setSupplierId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<number | null>(null)
   const [paying, setPaying] = useState<{ id: number; direction: 'kirim' | 'chiqim' } | null>(null)
   const q = search.trim().toLowerCase()
   const shown = debtors.filter((d) => `${d.first_name} ${d.last_name} ${d.phone} ${d.address}`.toLowerCase().includes(q))
+  // Ta'minotchidan qarz (nasiya kirim) ham shu jadvallarda; hisobi Ta'minotchilar oynasida yuritiladi
+  const owing = suppliers.filter((s) => s.debt !== 0 && `${s.name} ${s.last_name} ${s.phone}`.toLowerCase().includes(q))
+  const supplier = suppliers.find((s) => s.id === supplierId)
   const selected = debtors.find((d) => d.id === open)
   const payer = debtors.find((d) => d.id === paying?.id)
   const remove = useRemove()
@@ -29,10 +35,21 @@ export function Debtors() {
   const column = (side: 'we_owe' | 'they_owe') => {
     const list = shown.filter((d) => d[side] > 0)
     const we = side === 'we_owe'
+    const firms = owing.filter((s) => (we ? s.debt > 0 : s.debt < 0))
+    const sum = list.reduce((a, d) => a + d[side], 0) + firms.reduce((a, s) => a + Math.abs(s.debt), 0)
     return (
       <div className="owe-col">
-        <h4><span>{we ? 'Biz qarzmiz' : 'Bizga qarz'}</span><b>{fmtMoney(list.reduce((s, d) => s + d[side], 0))}</b></h4>
-        {!list.length && <p className="muted">Qarz yo'q.</p>}
+        <h4><span>{we ? 'Biz qarzmiz' : 'Bizga qarz'}</span><b>{fmtMoney(sum)}</b></h4>
+        {!list.length && !firms.length && <p className="muted">Qarz yo'q.</p>}
+        {firms.map((s) => (
+          <Row key={`t${s.id}`} icon={we ? '↑' : '↓'} tone="chiqim"
+            title={<button className="link" onClick={() => setSupplierId(s.id)}>{s.name}</button>}
+            sub={<>
+              <strong className="neg">{fmtMoney(Math.abs(s.debt))}</strong> · {['ta\'minotchi', s.phone].filter(Boolean).join(' · ')}
+              {s.owed.map((p) => <span className="block" key={p.id}>{p.name}: {fmtQty(p.qty, p.unit)} = {fmtMoney(p.total_cost)} ({p.created_at.slice(0, 10)})</span>)}
+            </>}
+            actions={<button onClick={() => setSupplierId(s.id)}>{we ? "To'lash" : 'Tarix'}</button>} />
+        ))}
         {list.map((d) => (
           <Row key={d.id} icon={we ? '↑' : '↓'} tone="chiqim" title={name(d)}
             sub={<><strong className="neg">{fmtMoney(d[side])}</strong> · {d.phone}</>}
@@ -51,14 +68,15 @@ export function Debtors() {
 
   return (
     <>
-      <Panel title="Qarzdorlar" empty={!shown.length && "Qarzdor yo'q. «+ Qarzdor» tugmasi bilan kiriting."}
+      <Panel title="Qarzdorlar" empty={!shown.length && !owing.length && "Qarzdor yo'q. «+ Qarzdor» tugmasi bilan kiriting."}
         tools={<>
           <Input placeholder="Qidirish..." value={search} onValue={setSearch} />
           <button onClick={() => exportCsv('qarzdorlar', ['Ism', 'Familiya', 'Telefon', 'Yashash joyi', 'Bizga qarzi', 'Biz qarzmiz'],
-            shown.map((d) => [d.first_name, d.last_name, d.phone, d.address, d.they_owe, d.we_owe]))}>Excel</button>
+            shown.map((d) => [d.first_name, d.last_name, d.phone, d.address, d.they_owe, d.we_owe])
+              .concat(owing.map((s) => [s.name, '', s.phone, s.address, Math.max(-s.debt, 0), Math.max(s.debt, 0)])))}>Excel</button>
           <button className="primary" onClick={() => setAdding(true)}>+ Qarzdor</button>
         </>}>
-        {shown.length > 0 && <div className="owe-cols">{column('we_owe')}{column('they_owe')}</div>}
+        {(shown.length > 0 || owing.length > 0) && <div className="owe-cols">{column('we_owe')}{column('they_owe')}</div>}
         {rest.map((d) => (
           <Row key={d.id} icon={d.settled ? '✓' : d.first_name.slice(0, 1).toUpperCase()} tone={d.settled ? 'kirim' : 'info'}
             title={name(d)} sub={d.phone}
@@ -70,6 +88,7 @@ export function Debtors() {
         ))}
       </Panel>
       {adding && <DebtorForm item={null} onClose={() => setAdding(false)} />}
+      {supplier && <SupplierDetail supplier={supplier} onClose={() => setSupplierId(null)} />}
       {payer && paying && <PayForm debtor={payer} direction={paying.direction} onClose={() => setPaying(null)} />}
     </>
   )

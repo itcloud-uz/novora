@@ -47,6 +47,18 @@ beforeEach(() => {
 })
 
 describe('ombor', () => {
+  it("ta'minotchidan nasiya mahsulotlar qarz tarkibida ko'rinadi, to'lov eskisini yopadi", () => {
+    money.saveSupplier(db, { name: 'Sasa', phone: '', note: '' })
+    const supplier_id = money.listSuppliers(db)[0].id
+    const take = (name: string, price: number) =>
+      stock.addPurchase(db, { name, qty: 1, unit: 'kg', price, priceMode: 'unit', method: 'nasiya', supplier_id }, U)
+    take('un', 7000)
+    take('shakar', 12000)
+    expect(money.listSuppliers(db)[0].owed.map((p) => p.name)).toEqual(['shakar', 'un'])
+    money.paySupplier(db, supplier_id, 7000, 'naqd', U)
+    expect(money.listSuppliers(db)[0].owed.map((p) => p.name)).toEqual(['shakar'])
+  })
+
   it("kirim qoldiqqa qo'shiladi va pul chiqimi yoziladi", () => {
     stock.addPurchase(db, { name: 'Un', qty: 500, unit: 'g', price: 5000, priceMode: 'total', method: 'naqd' }, U)
     expect(ing('un')).toMatchObject({ qty: 10500, stock_value: 65000 })

@@ -191,14 +191,31 @@ export function cancelCash(db: DB, id: number, userId: number): void {
 export function listSuppliers(db: DB): Supplier[] {
   const moved = (direction: string) => `COALESCE((SELECT SUM(amount) FROM cash_entries WHERE supplier_id = s.id
     AND source = 'qolda' AND cancelled_at IS NULL AND direction = '${direction}'),0)`
-  return all<Omit<Supplier, 'debt'>>(db, `
+  return all<Omit<Supplier, 'debt' | 'owed'>>(db, `
     SELECT s.id, s.name, s.phone, s.note, s.last_name, s.address, s.products,
       COALESCE((SELECT SUM(total_cost) FROM purchases WHERE supplier_id = s.id AND cancelled_at IS NULL),0) AS bought,
       COALESCE((SELECT SUM(total_cost) FROM purchases WHERE supplier_id = s.id AND cancelled_at IS NULL AND method = 'nasiya'),0) AS credit,
       COALESCE((SELECT SUM(amount) FROM supplier_payments WHERE supplier_id = s.id AND cancelled_at IS NULL),0) AS paid,
       (SELECT MAX(created_at) FROM purchases WHERE supplier_id = s.id AND cancelled_at IS NULL) AS last_purchase,
       ${moved('kirim')} AS received, ${moved('chiqim')} AS given
-    FROM suppliers s WHERE s.archived = 0 ORDER BY s.name`).map((s) => ({ ...s, debt: s.credit + s.received - s.given - s.paid }))
+    FROM suppliers s WHERE s.archived = 0 ORDER BY s.name`).map((s) => {
+    const debt = s.credit + s.received - s.given - s.paid
+    return { ...s, debt, owed: owedGoods(db, s.id, debt) }
+  })
+}
+
+/** Qarzni tashkil qilayotgan mahsulotlar: eng yangi nasiya kirimlardan qarz summasiga yetguncha. */
+function owedGoods(db: DB, supplierId: number, debt: number): SupplierPurchase[] {
+  if (debt <= 0) return []
+  let left = debt
+  return all<SupplierPurchase>(db, `SELECT p.id, p.created_at, i.name, i.unit, p.qty, p.total_cost, p.method
+    FROM purchases p JOIN ingredients i ON i.id = p.ingredient_id
+    WHERE p.supplier_id = ? AND p.method = 'nasiya' AND p.cancelled_at IS NULL ORDER BY p.id DESC`, supplierId)
+    .filter((p) => {
+      const needed = left > 0
+      left -= p.total_cost
+      return needed
+    })
 }
 
 const findSupplier = (db: DB, id: number): Supplier => {

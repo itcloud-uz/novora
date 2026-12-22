@@ -229,6 +229,8 @@ export interface SupplierInput { id?: number; name: string; phone: string; note:
 export interface Supplier {
   id: number; name: string; phone: string; note: string; last_name: string; address: string; products: string
   bought: number; credit: number; paid: number; debt: number; last_purchase: string | null
+  /** Puli hali to'lanmagan nasiya kirimlar (to'lov eng eskisini yopadi) */
+  owed: SupplierPurchase[]
   /** Kirim-chiqimda ta'minotchidan olingan va unga berilgan pul */
   received: number; given: number
 }

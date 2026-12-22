@@ -74,7 +74,7 @@ function SupplierForm({ item, onClose }: { item: Supplier | null; onClose: () =>
   )
 }
 
-function Detail({ supplier, onClose }: { supplier: Supplier; onClose: () => void }) {
+export function Detail({ supplier, onClose }: { supplier: Supplier; onClose: () => void }) {
   const [history] = useData<SupplierHistory>({ purchases: [], payments: [], money: [] }, 'suppliers.history', supplier.id)
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PayMethod>('naqd')
